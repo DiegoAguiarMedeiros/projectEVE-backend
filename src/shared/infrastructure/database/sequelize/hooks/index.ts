@@ -4,7 +4,7 @@ import models from '../models';
 
 const dispatchEventsCallback = (model: any, primaryKeyField: string) => {
   const aggregateId = new UniqueEntityID(model[primaryKeyField]);
-  DomainEvents.dispatchEventsForAggregate(aggregateId);
+  return DomainEvents.dispatchEventsForAggregate(aggregateId);
 }
 
 (async function createHooksForAggregateRoots() {

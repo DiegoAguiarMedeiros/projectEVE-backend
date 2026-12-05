@@ -89,13 +89,14 @@ export class Repository implements Interface {
     }
 
     async getUsedByEnvelopeID(id: string, year: number, month: number): Promise<number> {
+        const completedAmountExpr = `COALESCE((SELECT SUM(te.amount) FROM transaction_entries te WHERE te.transaction_id = "Transactions"."id" AND te.status = 'transaction.status.completed'), CASE WHEN "Transactions"."status" = 'transaction.status.completed' THEN "Transactions"."amount" ELSE 0 END)`;
         const data = await this.model.findAll({
             attributes: [
                 'name',
                 'color',
                 [col('EnvelopesAmounts.amount'), 'envelope_amount'],
-                [literal(`SUM(CASE WHEN "Transactions"."type" = 'Credit' THEN "Transactions"."amount" WHEN "Transactions"."payment_method" = 'envelope.transaction.payment_method.Reallocation' AND "Transactions"."type" = 'Debit' THEN -"Transactions"."amount" ELSE 0 END)`), 'effective_budget'],
-                [literal(`SUM(CASE WHEN "Transactions"."payment_method" != 'envelope.transaction.payment_method.Reallocation' AND "Transactions"."type" = 'Debit' THEN "Transactions"."amount" ELSE 0 END)`), 'total_debit_no_realloc'],
+                [literal(`SUM(CASE WHEN "Transactions"."type" = 'Credit' THEN ${completedAmountExpr} WHEN "Transactions"."payment_method" = 'envelope.transaction.payment_method.Reallocation' AND "Transactions"."type" = 'Debit' THEN -(${completedAmountExpr}) ELSE 0 END)`), 'effective_budget'],
+                [literal(`SUM(CASE WHEN "Transactions"."payment_method" != 'envelope.transaction.payment_method.Reallocation' AND "Transactions"."type" = 'Debit' THEN ${completedAmountExpr} ELSE 0 END)`), 'total_debit_no_realloc'],
             ],
             where: {
                 id,
@@ -117,7 +118,6 @@ export class Repository implements Interface {
                     required: false,
                     attributes: [],
                     where: {
-                        status: 'transaction.status.completed',
                         reference_year: year,
                         reference_month: month,
                     },
@@ -136,13 +136,14 @@ export class Repository implements Interface {
         return Number(usedPercent.toFixed(2));
     }
     async getAnalyticsCurrentEnvelopes(id: string, year: number, month: number): Promise<AnalyticsCurrentEnvelopesDTO> {
+        const completedAmountExpr = `COALESCE((SELECT SUM(te.amount) FROM transaction_entries te WHERE te.transaction_id = "Transactions"."id" AND te.status = 'transaction.status.completed'), CASE WHEN "Transactions"."status" = 'transaction.status.completed' THEN "Transactions"."amount" ELSE 0 END)`;
         const data = await this.model.findAll({
             attributes: [
                 'name',
                 'color',
                 [col('EnvelopesAmounts.amount'), 'envelope_amount'],
-                [literal(`SUM(CASE WHEN "Transactions"."type" = 'Credit' THEN "Transactions"."amount" WHEN "Transactions"."payment_method" = 'envelope.transaction.payment_method.Reallocation' AND "Transactions"."type" = 'Debit' THEN -"Transactions"."amount" ELSE 0 END)`), 'effective_budget'],
-                [literal(`SUM(CASE WHEN "Transactions"."payment_method" != 'envelope.transaction.payment_method.Reallocation' AND "Transactions"."type" = 'Debit' THEN "Transactions"."amount" ELSE 0 END)`), 'total_debit_no_realloc'],
+                [literal(`SUM(CASE WHEN "Transactions"."type" = 'Credit' THEN ${completedAmountExpr} WHEN "Transactions"."payment_method" = 'envelope.transaction.payment_method.Reallocation' AND "Transactions"."type" = 'Debit' THEN -(${completedAmountExpr}) ELSE 0 END)`), 'effective_budget'],
+                [literal(`SUM(CASE WHEN "Transactions"."payment_method" != 'envelope.transaction.payment_method.Reallocation' AND "Transactions"."type" = 'Debit' THEN ${completedAmountExpr} ELSE 0 END)`), 'total_debit_no_realloc'],
             ],
             where: {
                 user_id: id,
@@ -164,7 +165,6 @@ export class Repository implements Interface {
                     required: false,
                     attributes: [],
                     where: {
-                        status: 'transaction.status.completed',
                         reference_year: year,
                         reference_month: month,
                     },

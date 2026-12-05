@@ -415,7 +415,10 @@ export class Repository implements Interface {
     }
 
     async getExpensesMonthOverview(year: number, month: number, userId: string): Promise<number> {
-        return await this.model.sum('amount', {
+        const { literal } = this.model.sequelize;
+        const completedAmountExpr = `COALESCE((SELECT SUM(te.amount) FROM transaction_entries te WHERE te.transaction_id = "Transactions"."id" AND te.status = 'transaction.status.completed'), CASE WHEN "Transactions"."status" = 'transaction.status.completed' THEN "Transactions"."amount" ELSE 0 END)`;
+        const result = await this.model.findOne({
+            attributes: [[literal(`COALESCE(SUM(${completedAmountExpr}), 0)`), 'total']],
             include: [
                 {
                     model: this.models.Envelopes,
@@ -429,12 +432,13 @@ export class Repository implements Interface {
             ],
             where: {
                 type: "Debit",
-                status: "transaction.status.completed",
                 payment_method: { [Op.ne]: 'envelope.transaction.payment_method.Reallocation' },
                 reference_year: year,
                 reference_month: month,
             },
+            raw: true,
         });
+        return parseFloat(result?.total ?? '0');
     }
     async getIncomesByYear(year: number, userId: string): Promise<number[]> {
         const { fn, col } = this.model.sequelize;
@@ -499,12 +503,13 @@ export class Repository implements Interface {
         return Mapper.toAnalyticsEnvelopesByYear(data);
     }
     async getExpensesByYear(year: number, userId: string): Promise<number[]> {
-        const { fn, col } = this.model.sequelize;
+        const { col, literal } = this.model.sequelize;
+        const completedAmountExpr = `COALESCE((SELECT SUM(te.amount) FROM transaction_entries te WHERE te.transaction_id = "Transactions"."id" AND te.status = 'transaction.status.completed'), CASE WHEN "Transactions"."status" = 'transaction.status.completed' THEN "Transactions"."amount" ELSE 0 END)`;
 
         const data = await this.model.findAll({
             attributes: [
                 [col("reference_month"), "month"],
-                [fn("SUM", col("amount")), "amount"]
+                [literal(`SUM(${completedAmountExpr})`), "amount"]
             ],
             include: [
                 {
@@ -519,7 +524,6 @@ export class Repository implements Interface {
             ],
             where: {
                 type: "Debit",
-                status: "transaction.status.completed",
                 payment_method: { [Op.ne]: 'envelope.transaction.payment_method.Reallocation' },
                 reference_year: year
             },

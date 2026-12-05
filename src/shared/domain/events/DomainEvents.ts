@@ -22,8 +22,10 @@ export class DomainEvents  {
     }
   }
 
-  private static dispatchAggregateEvents(aggregate: AggregateRoot<any>): void {
-    aggregate.domainEvents.forEach((event: IDomainEvent) => this.dispatch(event));
+  private static async dispatchAggregateEvents(aggregate: AggregateRoot<any>): Promise<void> {
+    for (const event of aggregate.domainEvents) {
+      await this.dispatch(event);
+    }
   }
 
   private static removeAggregateFromMarkedDispatchList(aggregate: AggregateRoot<any>): void {
@@ -42,13 +44,16 @@ export class DomainEvents  {
     return found;
   }
 
-  public static dispatchEventsForAggregate(id: UniqueEntityID): void {
+  public static async dispatchEventsForAggregate(id: UniqueEntityID): Promise<void> {
     const aggregate = this.findMarkedAggregateByID(id);
 
     if (aggregate) {
-      this.dispatchAggregateEvents(aggregate);
+      const events = [...aggregate.domainEvents];
       aggregate.clearEvents();
       this.removeAggregateFromMarkedDispatchList(aggregate);
+      for (const event of events) {
+        await this.dispatch(event);
+      }
     }
   }
 
@@ -74,13 +79,13 @@ export class DomainEvents  {
     this.markedAggregates = [];
   }
 
-  private static dispatch(event: IDomainEvent): void {
+  private static async dispatch(event: IDomainEvent): Promise<void> {
     const eventClassName: string = event.constructor.name;
 
     if (this.handlersMap.hasOwnProperty(eventClassName)) {
       const handlers: any[] = this.handlersMap[eventClassName];
-      for (let handler of handlers) {
-        handler(event);
+      for (const handler of handlers) {
+        await handler(event);
       }
     }
   }
