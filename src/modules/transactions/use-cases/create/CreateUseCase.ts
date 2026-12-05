@@ -8,7 +8,7 @@ import { AppError } from "../../../../shared/core/AppError";
 import { Interface as ITransactionsRepo } from "../../repos/Interface";
 import { Interface as IenvelopeRepo } from "../../../envelopes/repos/Interface";
 import { CreateDTO } from "../../dtos";
-import { Transactions, PaymentMethod, TransactionsStatus, TransactionsProps } from "../../domain";
+import { Transactions, PaymentMethod, TransactionsStatus, TransactionEntryProps, aggregateEntries, parseDateOnly } from "../../domain";
 import { TransactionsType } from "../../domain/TransactionsType";
 import { UniqueEntityID } from "../../../../shared/domain/UniqueEntityID";
 import { Id } from "../../../../shared/domain/Id";
@@ -24,12 +24,47 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
 
   async execute(request: CreateDTO): Promise<CreateResponse> {
 
+    const hasCustomEntries = Array.isArray(request.entries) && request.entries.length > 0;
+    const defaultStatus: TransactionsStatus = request.status ?? 'transaction.status.pending';
+
+    let normalizedEntries: TransactionEntryProps[] = [];
+    let resolvedAmount: number = Number(request.amount);
+    let resolvedDate: Date;
+    let resolvedStatus: TransactionsStatus = defaultStatus;
+    let completedAmount: number = 0;
+
+    if (hasCustomEntries) {
+      normalizedEntries = request.entries!.map((entry) => ({
+        amount: Number(entry.amount),
+        date: parseDateOnly(entry.date),
+        note: entry.note,
+        status: entry.status ?? defaultStatus,
+      }));
+      const agg = aggregateEntries(normalizedEntries);
+      resolvedAmount = agg.totalAmount;
+      resolvedDate = agg.latestDate;
+      resolvedStatus = agg.status;
+      completedAmount = agg.completedAmount;
+    } else {
+      resolvedDate = parseDateOnly(request.date);
+      resolvedAmount = Number(request.amount);
+      resolvedStatus = defaultStatus;
+      completedAmount = resolvedStatus === 'transaction.status.completed' ? resolvedAmount : 0;
+      normalizedEntries = [
+        {
+          amount: resolvedAmount,
+          date: resolvedDate,
+          status: resolvedStatus,
+        },
+      ];
+    }
+
     const ProcessedIncomesIdOrError = Id.create(new UniqueEntityID(request.processedIncomesId ? request.processedIncomesId : undefined));
     const EnvelopeIdOrError = Id.create(new UniqueEntityID(request.envelopeId));
     const CreditCardIdOrError = request.creditCardId ? Id.create(new UniqueEntityID(request.creditCardId)) : null;
     const DebtIdOrError = request.debtId ? Id.create(new UniqueEntityID(request.debtId)) : null;
     const DescriptionOrError = Description.create({ description: request.description });
-    const AmountOrError = Balance.create({ balance: request.amount });
+    const AmountOrError = Balance.create({ balance: resolvedAmount });
 
     const dtoResult = Result.combine([
       EnvelopeIdOrError, DescriptionOrError, AmountOrError, ProcessedIncomesIdOrError
@@ -43,14 +78,11 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
     const envelopeId: Id = EnvelopeIdOrError.getValue();
     const description: Description = DescriptionOrError.getValue();
     const amount: Balance = AmountOrError.getValue();
-    const transactionDate: Date = typeof request.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(request.date)
-      ? new Date(`${request.date}T12:00:00`)
-      : new Date(request.date);
-    const date: Date = transactionDate;
-    const referenceYear: number = request.referenceYear != null ? Number(request.referenceYear) : transactionDate.getFullYear();
-    const referenceMonth: number = request.referenceMonth != null ? Number(request.referenceMonth) : transactionDate.getMonth() + 1;
+    const date: Date = resolvedDate;
+    const referenceYear: number = request.referenceYear != null ? Number(request.referenceYear) : resolvedDate.getFullYear();
+    const referenceMonth: number = request.referenceMonth != null ? Number(request.referenceMonth) : resolvedDate.getMonth() + 1;
     const type: TransactionsType = request.type;
-    const status: TransactionsStatus = request.status;
+    const status: TransactionsStatus = resolvedStatus;
     const paymentMethod: PaymentMethod = request.paymentMethod;
 
     try {
@@ -80,7 +112,8 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
         type,
         status,
         paymentMethod,
-        isTranslatable: request.isTranslatable ?? false
+        isTranslatable: request.isTranslatable ?? false,
+        entries: normalizedEntries,
       });
 
       if (transactionOrError.isFailure) {
@@ -91,22 +124,18 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
 
       const transaction: Transactions = transactionOrError.getValue();
 
-
-
-
-      if (request.type === 'Debit' && request.status === 'transaction.status.completed' && Number(request.amount) > 0) {
+      if (request.type === 'Debit' && completedAmount > 0) {
         const currentBalance = await this.envelopeRepo.getAmount(request.envelopeId, referenceYear, referenceMonth);
         const available = currentBalance !== null ? Number(currentBalance) : 0;
 
-        if (Number(request.amount) > available) {
+        if (completedAmount > available) {
           return left(new CreateErrors.ExceedsEnvelopeBudget());
         }
       }
 
       await this.repo.create(transaction);
-      if (request.status === 'transaction.status.completed' && request.amount > 0) {
-        const reqAmount = Number(request.amount);
-        const delta = request.type === "Debit" ? -reqAmount : reqAmount;
+      if (completedAmount > 0) {
+        const delta = request.type === "Debit" ? -completedAmount : completedAmount;
         await this.envelopeRepo.adjustAmount(
           request.envelopeId,
           delta,

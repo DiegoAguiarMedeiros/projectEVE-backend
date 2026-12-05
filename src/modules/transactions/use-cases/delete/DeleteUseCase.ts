@@ -1,4 +1,5 @@
 import { DeleteDTO } from "../../dtos";
+import { aggregateEntries } from "../../domain";
 import { Interface as ITransactionRepo} from "../../repos/Interface";
 import { Repository as IEnvelopeRepo } from "../../../envelopes/repos/implementation/Repository";
 import { Interface as IDebtRepo } from "../../../debts/repos/Interface";
@@ -31,20 +32,22 @@ export class DeleteUseCase implements UseCase<DeleteDTO, Promise<DeleteResponse>
                 ) as DeleteResponse;
             }
 
-            if (transaction.status === 'transaction.status.completed') {
+            const entries = transaction.entries ?? [];
+            const completedAmount = entries.length > 0
+                ? aggregateEntries(entries).completedAmount
+                : (transaction.status === 'transaction.status.completed' ? Number(transaction.amount.value) : 0);
+
+            if (completedAmount > 0) {
                 const year = transaction.referenceYear;
                 const month = transaction.referenceMonth;
-                const amount = Number(transaction.amount.value);
-                if (amount > 0) {
-                    const delta = transaction.type === "Debit" ? amount : -amount;
-                    await this.envelopeRepo.adjustAmount(
-                        transaction.envelopeId.value, delta, year, month
-                    );
-                }
+                const delta = transaction.type === "Debit" ? completedAmount : -completedAmount;
+                await this.envelopeRepo.adjustAmount(
+                    transaction.envelopeId.value, delta, year, month
+                );
+            }
 
-                if (transaction.debtId?.value && this.debtRepo) {
-                    await this.debtRepo.updateInstallmentsPaid(transaction.debtId.value, -1);
-                }
+            if (transaction.status === 'transaction.status.completed' && transaction.debtId?.value && this.debtRepo) {
+                await this.debtRepo.updateInstallmentsPaid(transaction.debtId.value, -1);
             }
 
             await this.repo.delete(request.id.toString());

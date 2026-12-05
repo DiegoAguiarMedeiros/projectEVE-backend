@@ -293,6 +293,30 @@ transactionsRouter.patch(
   (req, res) => transactionController.updateStatus.execute(req, res)
 );
 
+transactionsRouter.post(
+  '/:id/entries',
+  middleware.ensureAuthenticated(),
+  (req, res) => transactionController.addEntry.execute(req, res)
+);
+
+transactionsRouter.put(
+  '/:id/entries/:entryId',
+  middleware.ensureAuthenticated(),
+  (req, res) => transactionController.updateEntry.execute(req, res)
+);
+
+transactionsRouter.patch(
+  '/:id/entries/:entryId/change-status',
+  middleware.ensureAuthenticated(),
+  (req, res) => transactionController.updateEntryStatus.execute(req, res)
+);
+
+transactionsRouter.delete(
+  '/:id/entries/:entryId',
+  middleware.ensureAuthenticated(),
+  (req, res) => transactionController.deleteEntry.execute(req, res)
+);
+
 
 
 /**

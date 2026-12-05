@@ -30,6 +30,7 @@ export class UpdateController extends BaseController {
                 status: req.body.status,
                 paymentMethod: req.body.paymentMethod,
                 creditCardId: req.body.creditCardId,
+                entries: req.body.entries,
             }
         }
 

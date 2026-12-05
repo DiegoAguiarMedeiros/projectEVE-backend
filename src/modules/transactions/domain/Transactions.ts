@@ -9,6 +9,7 @@ import { UniqueEntityID } from "../../../shared/domain/UniqueEntityID";
 import { TransactionsCreated } from "./events/TransactionsCreated";
 import { TransactionsUpdated } from "./events/TransactionsUpdated";
 import { PaymentMethod } from "./PaymentMethod";
+import { TransactionEntryProps } from "./TransactionEntry";
 import { TransactionsStatus } from "./TransactionsStatus";
 import { TransactionsType } from "./TransactionsType";
 
@@ -28,6 +29,7 @@ export interface TransactionsProps {
   processedIncomesId?: Id;
   debtId?: Id;
   isTranslatable?: boolean;
+  entries?: TransactionEntryProps[];
 }
 
 
@@ -99,6 +101,14 @@ export class Transactions extends AggregateRoot<TransactionsProps> {
 
   get isTranslatable(): boolean {
     return this.props.isTranslatable ?? false;
+  }
+
+  get entries(): TransactionEntryProps[] {
+    return this.props.entries ?? [];
+  }
+
+  public updateEntries(entries: TransactionEntryProps[]): void {
+    this.props.entries = entries;
   }
 
   public delete(): void {

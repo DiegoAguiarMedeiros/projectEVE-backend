@@ -3,6 +3,15 @@ import { TransactionsType } from "../domain/TransactionsType";
 import { PaymentMethod, TransactionsStatus } from "../domain";
 
 
+export interface TransactionEntryDTO {
+  id?: string;
+  transactionId?: string;
+  amount: number;
+  date: Date | string;
+  note?: string;
+  status?: TransactionsStatus;
+}
+
 export interface TransactionsDTO {
   id: string;
   envelopeId: string;
@@ -19,6 +28,7 @@ export interface TransactionsDTO {
   type: TransactionsType;
   status: TransactionsStatus;
   isTranslatable?: boolean;
+  entries?: TransactionEntryDTO[];
 }
 
 

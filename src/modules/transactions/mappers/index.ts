@@ -8,7 +8,7 @@ import { Id } from "../../../shared/domain/Id";
 import { Name } from "../../../shared/domain/Name";
 import { UniqueEntityID } from "../../../shared/domain/UniqueEntityID";
 import { Mapper } from "../../../shared/mappers/Mapper";
-import { Transactions } from "../domain";
+import { Transactions, parseDateOnly } from "../domain";
 import { MONTHS } from "../../../shared/constants/months";
 
 
@@ -36,6 +36,14 @@ export class TransactionsMap implements Mapper<Transactions> {
       status: transactions.status,
       paymentMethod: transactions.paymentMethod,
       isTranslatable: transactions.isTranslatable,
+      entries: transactions.entries.map((entry) => ({
+        id: entry.id,
+        transactionId: entry.transactionId ?? transactions.id.toString(),
+        amount: Number(entry.amount),
+        date: entry.date,
+        note: entry.note,
+        status: entry.status,
+      })),
     };
   }
 
@@ -59,6 +67,16 @@ export class TransactionsMap implements Mapper<Transactions> {
       ? new Date(`${raw.date}T12:00:00`)
       : new Date(raw.date);
 
+    const rawEntries = Array.isArray(raw.Entries) ? raw.Entries : (Array.isArray(raw.entries) ? raw.entries : []);
+    const entries = rawEntries.map((entry: any) => ({
+      id: entry.id,
+      transactionId: entry.transaction_id ?? entry.transactionId ?? raw.id,
+      amount: Number(entry.amount),
+      date: parseDateOnly(entry.date),
+      note: entry.note ?? undefined,
+      status: entry.status,
+    }));
+
     const debtOrError = Transactions.create(
       {
         processedIncomesId: raw.processed_incomes_id ? ProcessedIncomesIdOrError.getValue() : undefined,
@@ -75,6 +93,7 @@ export class TransactionsMap implements Mapper<Transactions> {
         status: raw.status,
         paymentMethod: raw.payment_method,
         isTranslatable: raw.is_translatable,
+        entries,
       }, new UniqueEntityID(raw.id));
 
     debtOrError.isFailure ? console.error(debtOrError.getErrorValue()) : '';

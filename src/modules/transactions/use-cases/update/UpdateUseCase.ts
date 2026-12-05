@@ -1,4 +1,4 @@
-import { PaymentMethod, TransactionsStatus } from "../../domain";
+import { PaymentMethod, TransactionEntryProps, TransactionsStatus, aggregateEntries, parseDateOnly } from "../../domain";
 import { Interface as ITransactionsRepo } from "../../repos/Interface";
 import { Interface as IEnvelopeRepo } from "../../../envelopes/repos/Interface";
 import { Balance } from "../../../../shared/domain/Balance";
@@ -38,6 +38,86 @@ export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>
             const DescriptionOrError = Description.create({ description: data.fieldUpdate.description ? data.fieldUpdate.description : transaction.description.value });
             DescriptionOrError.isFailure ? console.error(DescriptionOrError.getErrorValue()) : '';
 
+            const hasEntriesUpdate = Array.isArray(data.fieldUpdate.entries) && data.fieldUpdate.entries.length > 0;
+            const referenceYear: number = data.fieldUpdate.referenceYear != null
+                ? Number(data.fieldUpdate.referenceYear)
+                : transaction.referenceYear;
+            const referenceMonth: number = data.fieldUpdate.referenceMonth != null
+                ? Number(data.fieldUpdate.referenceMonth)
+                : transaction.referenceMonth;
+
+            if (hasEntriesUpdate) {
+                if (DescriptionOrError.isFailure) {
+                    return left(Result.fail<void>(String(DescriptionOrError.getErrorValue()))) as UpdateResponse;
+                }
+
+                const normalizedEntries: TransactionEntryProps[] = data.fieldUpdate.entries!.map((entry) => ({
+                    id: entry.id,
+                    transactionId: transaction.id.toString(),
+                    amount: Number(entry.amount),
+                    date: parseDateOnly(entry.date),
+                    note: entry.note,
+                    status: entry.status ?? transaction.status,
+                }));
+
+                const newAgg = aggregateEntries(normalizedEntries);
+                const AmountOrError = Balance.create({ balance: newAgg.totalAmount });
+                if (AmountOrError.isFailure) {
+                    return left(Result.fail<void>(String(AmountOrError.getErrorValue()))) as UpdateResponse;
+                }
+
+                const existingEntries = transaction.entries ?? [];
+                const oldCompletedAmount = existingEntries.length > 0
+                    ? aggregateEntries(existingEntries).completedAmount
+                    : (transaction.status === 'transaction.status.completed' ? Number(transaction.amount.value) : 0);
+
+                const completedDelta = Math.round((newAgg.completedAmount - oldCompletedAmount) * 100) / 100;
+
+                if (transaction.type === 'Debit' && completedDelta > 0) {
+                    const currentBalance = await this.envelopeRepo.getAmount(transaction.envelopeId.value, referenceYear, referenceMonth);
+                    const available = currentBalance !== null ? Number(currentBalance) : 0;
+
+                    if (completedDelta > available) {
+                        return left(new UpdateErrors.ExceedsEnvelopeBudget()) as UpdateResponse;
+                    }
+                }
+
+                if (data.fieldUpdate.description) transaction.updateDescription(DescriptionOrError.getValue());
+                transaction.updateAmount(AmountOrError.getValue());
+                transaction.updateDate(newAgg.latestDate);
+                transaction.updateStatus(newAgg.status);
+                if (data.fieldUpdate.referenceYear != null) transaction.updateReferenceYear(referenceYear);
+                if (data.fieldUpdate.referenceMonth != null) transaction.updateReferenceMonth(referenceMonth);
+                if (data.fieldUpdate.paymentMethod) transaction.updatePaymentMethod(data.fieldUpdate.paymentMethod);
+                if (data.fieldUpdate.creditCardId !== undefined) {
+                    const creditCardId = data.fieldUpdate.creditCardId
+                        ? Id.create(new UniqueEntityID(data.fieldUpdate.creditCardId)).getValue()
+                        : undefined;
+                    transaction.updateCreditCardId(creditCardId);
+                }
+
+                const updateData = await this.repo.update(transaction.id.toString(), transaction);
+                if (!updateData) {
+                    return left(new UpdateErrors.UpdateError(transaction.id.toString())) as UpdateResponse;
+                }
+
+                if (this.repo.replaceEntries) {
+                    await this.repo.replaceEntries(transaction.id.toString(), normalizedEntries);
+                }
+
+                if (completedDelta !== 0) {
+                    const envelopeDelta = transaction.type === 'Debit' ? -completedDelta : completedDelta;
+                    await this.envelopeRepo.adjustAmount(
+                        transaction.envelopeId.value,
+                        envelopeDelta,
+                        referenceYear,
+                        referenceMonth
+                    );
+                }
+
+                return right(Result.ok<void>()) as UpdateResponse;
+            }
+
             const AmountOrError = Balance.create({ balance: data.fieldUpdate.amount ? data.fieldUpdate.amount : transaction.amount.value });
             AmountOrError.isFailure ? console.error(AmountOrError.getErrorValue()) : '';
 
@@ -56,12 +136,6 @@ export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>
                     ? new Date(`${data.fieldUpdate.date}T12:00:00`)
                     : new Date(data.fieldUpdate.date))
                 : transaction.date;
-            const referenceYear: number = data.fieldUpdate.referenceYear != null
-                ? Number(data.fieldUpdate.referenceYear)
-                : transaction.referenceYear;
-            const referenceMonth: number = data.fieldUpdate.referenceMonth != null
-                ? Number(data.fieldUpdate.referenceMonth)
-                : transaction.referenceMonth;
             const status: TransactionsStatus = data.fieldUpdate.status ? data.fieldUpdate.status : transaction.status;
 
             const oldAmount = transaction.amount;
@@ -101,6 +175,14 @@ export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>
 
 
             const updateData = await this.repo.update(transaction.id.toString(), transaction);
+            const currentEntries = transaction.entries ?? [];
+            if (updateData && currentEntries.length === 1 && currentEntries[0].id && this.repo.updateEntry) {
+                await this.repo.updateEntry(currentEntries[0].id, {
+                    amount: Number(transaction.amount.value),
+                    date: transaction.date,
+                    status: transaction.status,
+                });
+            }
             this.domainEvents.dispatchEventsForAggregate(transaction.id);
             if (updateData) return right(Result.ok<void>()) as UpdateResponse;
 

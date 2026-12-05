@@ -1,4 +1,4 @@
-import { TransactionsStatus } from "../../domain";
+import { TransactionsStatus, aggregateEntries } from "../../domain";
 import { Interface as ITransactionsRepo } from "../../repos/Interface";
 import { Interface as IEnvelopeRepo } from "../../../envelopes/repos/Interface";
 import { Interface as IDebtRepo } from "../../../debts/repos/Interface";
@@ -35,38 +35,37 @@ export class UpdateStatusUseCase implements UseCase<UpdateStatusDTO, Promise<Upd
             const oldStatus: TransactionsStatus = transaction.status;
             const newStatus: TransactionsStatus = data.fieldUpdate.status ? data.fieldUpdate.status : transaction.status;
 
+            const entries = transaction.entries ?? [];
+            const oldCompletedAmount = entries.length > 0
+                ? aggregateEntries(entries).completedAmount
+                : (oldStatus === 'transaction.status.completed' ? Number(transaction.amount.value) : 0);
+            const newCompletedAmount = newStatus === 'transaction.status.completed'
+                ? Number(transaction.amount.value)
+                : 0;
+            const completedDelta = Math.round((newCompletedAmount - oldCompletedAmount) * 100) / 100;
+
             if (
-                oldStatus !== newStatus &&
-                newStatus === 'transaction.status.completed' &&
-                transaction.type === 'Debit' &&
-                Number(transaction.amount.value) > 0
+                completedDelta > 0 &&
+                transaction.type === 'Debit'
             ) {
                 const year = transaction.referenceYear;
                 const month = transaction.referenceMonth;
                 const currentBalance = await this.envelopeRepo.getAmount(transaction.envelopeId.value, year, month);
                 const available = currentBalance !== null ? Number(currentBalance) : 0;
 
-                if (Number(transaction.amount.value) > available) {
+                if (completedDelta > available) {
                     return left(new UpdateStatusErrors.ExceedsEnvelopeBudget()) as UpdateStatusResponse;
                 }
             }
 
             await this.repo.updateStatus(transaction.id.toString(), newStatus);
 
-            if (oldStatus !== newStatus && transaction.amount.value > 0) {
-                const becomingCompleted = newStatus === 'transaction.status.completed';
-                const wasCompleted = oldStatus === 'transaction.status.completed';
-
-                if (becomingCompleted !== wasCompleted) {
-                    const year = transaction.referenceYear;
-                    const month = transaction.referenceMonth;
-                    const amount = Number(transaction.amount.value);
-                    const isDebit = transaction.type === 'Debit';
-                    const delta = becomingCompleted
-                        ? (isDebit ? -amount : amount)
-                        : (isDebit ? amount : -amount);
-                    await this.envelopeRepo.adjustAmount(transaction.envelopeId.value, delta, year, month);
-                }
+            if (completedDelta !== 0) {
+                const year = transaction.referenceYear;
+                const month = transaction.referenceMonth;
+                const isDebit = transaction.type === 'Debit';
+                const delta = isDebit ? -completedDelta : completedDelta;
+                await this.envelopeRepo.adjustAmount(transaction.envelopeId.value, delta, year, month);
             }
 
             if (oldStatus !== newStatus && transaction.debtId) {

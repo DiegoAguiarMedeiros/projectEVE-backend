@@ -1,6 +1,6 @@
 
 import { ICRUD } from "../../../shared/domain/repos/ICRUD";
-import { Transactions, TransactionsStatus, TransactionsType } from "../domain";
+import { TransactionEntryProps, Transactions, TransactionsStatus, TransactionsType } from "../domain";
 
 export interface Interface extends ICRUD<Transactions> {
     countAll?(id: string): Promise<number>;
@@ -26,4 +26,12 @@ export interface Interface extends ICRUD<Transactions> {
     deleteNonDebtByUserAndMonth(userId: string, year: number, month: number): Promise<void>;
     existsByDescriptionAndMonth(userId: string, description: string, year: number, month: number): Promise<boolean>;
     getTotalPendingDebitsByEnvelope(envelopeId: string, year: number, month: number): Promise<number>;
+    createEntry?(transactionId: string, entry: Omit<TransactionEntryProps, 'id' | 'transactionId'>): Promise<TransactionEntryProps>;
+    updateEntry?(entryId: string, entry: Partial<Omit<TransactionEntryProps, 'id' | 'transactionId'>>): Promise<boolean>;
+    updateEntryStatus?(entryId: string, status: TransactionsStatus): Promise<boolean>;
+    deleteEntry?(entryId: string): Promise<boolean>;
+    getEntryById?(entryId: string): Promise<TransactionEntryProps | null>;
+    getEntriesByTransactionId?(transactionId: string): Promise<TransactionEntryProps[]>;
+    replaceEntries?(transactionId: string, entries: Omit<TransactionEntryProps, 'transactionId'>[]): Promise<TransactionEntryProps[]>;
+    syncTransactionAggregates?(transactionId: string, amount: number, date: Date, status: TransactionsStatus): Promise<void>;
 }

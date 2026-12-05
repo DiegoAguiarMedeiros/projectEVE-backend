@@ -1,17 +1,32 @@
 import { Op, Sequelize } from "sequelize";
 import { Interface } from "../Interface";
 import { TransactionsMap as Mapper } from "../../mappers";
-import { Transactions, TransactionsStatus } from "../../domain";
+import { TransactionEntryProps, Transactions, TransactionsStatus, parseDateOnly } from "../../domain";
 import dayjs from "dayjs"; // ou use Date diretamente se preferir não adicionar uma dependência
 export class Repository implements Interface {
 
     private models: any;
     private model: any;
+    private entryModel: any;
 
     constructor(models: any) {
         this.models = models;
         this.model = this.models.Transactions;
+        this.entryModel = this.models.TransactionEntries;
     }
+
+    private getEntriesInclude() {
+        if (!this.entryModel) return [];
+        return [
+            {
+                model: this.entryModel,
+                as: 'Entries',
+                separate: true,
+                order: [['date', 'DESC'], ['created_at', 'DESC']],
+            },
+        ];
+    }
+
     async updateStatus(id: string, status: TransactionsStatus): Promise<boolean> {
         const [updatedRows] = await this.model.update(
             { status },
@@ -21,6 +36,16 @@ export class Repository implements Interface {
                 },
             },
         );
+        if (updatedRows > 0 && this.entryModel) {
+            await this.entryModel.update(
+                { status },
+                {
+                    where: {
+                        transaction_id: id,
+                    },
+                },
+            );
+        }
         return updatedRows > 0;
     }
 
@@ -67,9 +92,10 @@ export class Repository implements Interface {
                     },
                     required: true,
                 },
+                ...this.getEntriesInclude(),
             ],
         });
-        return data.map((e: any) => Mapper.toDomain(e));
+        return data.map((e: any) => Mapper.toDomain(e.get ? e.get({ plain: true }) : e));
     }
 
     async countAll(id: string): Promise<number> {
@@ -148,6 +174,7 @@ export class Repository implements Interface {
                     attributes: ['name'],
                     required: false,
                 },
+                ...this.getEntriesInclude(),
             ],
         });
 
@@ -267,26 +294,27 @@ export class Repository implements Interface {
 
 
     async getById(id: string, userId: string): Promise<Transactions | null> {
+        const include: any[] = [];
+        if (userId) {
+            include.push({
+                model: this.models.Envelopes,
+                as: 'Envelope',
+                where: {
+                    user_id: userId,
+                },
+                required: true,
+            });
+        }
+        include.push(...this.getEntriesInclude());
         const queryOptions: any = {
             where: {
                 id,
             },
+            include,
         };
-        if (userId) {
-            queryOptions.include = [
-                {
-                    model: this.models.Envelopes,
-                    as: 'Envelope',
-                    where: {
-                        user_id: userId,
-                    },
-                    required: true,
-                },
-            ];
-        }
         const data = await this.model.findOne(queryOptions);
         if (!data) return null;
-        return Mapper.toDomain(data);
+        return Mapper.toDomain(data.get ? data.get({ plain: true }) : data);
     }
 
 
@@ -711,6 +739,18 @@ export class Repository implements Interface {
 
         const rawData = await Mapper.toPersistence(transaction);
         await this.model.create(rawData);
+
+        if (this.entryModel && transaction.entries && transaction.entries.length > 0) {
+            await this.entryModel.bulkCreate(
+                transaction.entries.map((entry) => ({
+                    transaction_id: transaction.id.toString(),
+                    amount: Number(entry.amount),
+                    date: entry.date,
+                    note: entry.note ?? null,
+                    status: entry.status ?? transaction.status,
+                }))
+            );
+        }
     }
 
     async delete(id: string): Promise<boolean> {
@@ -719,6 +759,144 @@ export class Repository implements Interface {
         });
 
         return deletedCount > 0;
+    }
+
+    async createEntry(
+        transactionId: string,
+        entry: Omit<TransactionEntryProps, 'id' | 'transactionId'>
+    ): Promise<TransactionEntryProps> {
+        const created = await this.entryModel.create({
+            transaction_id: transactionId,
+            amount: Number(entry.amount),
+            date: entry.date,
+            note: entry.note ?? null,
+            status: entry.status ?? 'transaction.status.pending',
+        });
+        const plain = created.get ? created.get({ plain: true }) : created;
+        return {
+            id: plain.id,
+            transactionId: plain.transaction_id,
+            amount: Number(plain.amount),
+            date: parseDateOnly(plain.date),
+            note: plain.note ?? undefined,
+            status: plain.status,
+        };
+    }
+
+    async updateEntry(
+        entryId: string,
+        entry: Partial<Omit<TransactionEntryProps, 'id' | 'transactionId'>>
+    ): Promise<boolean> {
+        const payload: any = {};
+        if (entry.amount !== undefined) payload.amount = Number(entry.amount);
+        if (entry.date !== undefined) payload.date = entry.date;
+        if (entry.note !== undefined) payload.note = entry.note ?? null;
+        if (entry.status !== undefined) payload.status = entry.status;
+
+        const [updatedRows] = await this.entryModel.update(payload, {
+            where: { id: entryId },
+        });
+        return updatedRows > 0;
+    }
+
+    async updateEntryStatus(entryId: string, status: TransactionsStatus): Promise<boolean> {
+        const [updatedRows] = await this.entryModel.update(
+            { status },
+            { where: { id: entryId } }
+        );
+        return updatedRows > 0;
+    }
+
+    async deleteEntry(entryId: string): Promise<boolean> {
+        const deletedCount = await this.entryModel.destroy({
+            where: { id: entryId },
+        });
+        return deletedCount > 0;
+    }
+
+    async getEntryById(entryId: string): Promise<TransactionEntryProps | null> {
+        const found = await this.entryModel.findOne({
+            where: { id: entryId },
+        });
+        if (!found) return null;
+        const plain = found.get ? found.get({ plain: true }) : found;
+        return {
+            id: plain.id,
+            transactionId: plain.transaction_id,
+            amount: Number(plain.amount),
+            date: parseDateOnly(plain.date),
+            note: plain.note ?? undefined,
+            status: plain.status,
+        };
+    }
+
+    async getEntriesByTransactionId(transactionId: string): Promise<TransactionEntryProps[]> {
+        if (!this.entryModel) return [];
+        const rows = await this.entryModel.findAll({
+            where: { transaction_id: transactionId },
+            order: [['date', 'DESC'], ['created_at', 'DESC']],
+        });
+        return rows.map((r: any) => {
+            const plain = r.get ? r.get({ plain: true }) : r;
+            return {
+                id: plain.id,
+                transactionId: plain.transaction_id,
+                amount: Number(plain.amount),
+                date: parseDateOnly(plain.date),
+                note: plain.note ?? undefined,
+                status: plain.status,
+            };
+        });
+    }
+
+    async replaceEntries(
+        transactionId: string,
+        entries: Omit<TransactionEntryProps, 'transactionId'>[]
+    ): Promise<TransactionEntryProps[]> {
+        if (!this.entryModel) return [];
+        await this.entryModel.destroy({
+            where: { transaction_id: transactionId },
+        });
+        if (entries.length === 0) return [];
+        const created = await this.entryModel.bulkCreate(
+            entries.map((entry) => ({
+                ...(entry.id ? { id: entry.id } : {}),
+                transaction_id: transactionId,
+                amount: Number(entry.amount),
+                date: entry.date,
+                note: entry.note ?? null,
+                status: entry.status ?? 'transaction.status.pending',
+            }))
+        );
+        return created.map((r: any) => {
+            const plain = r.get ? r.get({ plain: true }) : r;
+            return {
+                id: plain.id,
+                transactionId: plain.transaction_id,
+                amount: Number(plain.amount),
+                date: parseDateOnly(plain.date),
+                note: plain.note ?? undefined,
+                status: plain.status,
+            };
+        });
+    }
+
+    async syncTransactionAggregates(
+        transactionId: string,
+        amount: number,
+        date: Date,
+        status: TransactionsStatus
+    ): Promise<void> {
+        await this.model.update(
+            {
+                amount: Number(amount),
+                date,
+                status,
+            },
+            {
+                where: { id: transactionId },
+            }
+        );
     }
 
 }
