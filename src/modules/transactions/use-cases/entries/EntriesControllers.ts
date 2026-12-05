@@ -15,7 +15,7 @@ export class AddEntryController extends BaseController {
 
   protected async executeImpl(req: DecodedExpressRequest, res: Response): Promise<void | any> {
     const { id: userId } = req.decoded;
-    const { id: transactionId } = req.params;
+    const transactionId = String(req.params.id);
     try {
       const result = await this.useCase.execute({
         transactionId,
@@ -54,7 +54,8 @@ export class UpdateEntryController extends BaseController {
 
   protected async executeImpl(req: DecodedExpressRequest, res: Response): Promise<void | any> {
     const { id: userId } = req.decoded;
-    const { id: transactionId, entryId } = req.params;
+    const transactionId = String(req.params.id);
+    const entryId = String(req.params.entryId);
     try {
       const result = await this.useCase.execute({
         transactionId,
@@ -95,7 +96,8 @@ export class UpdateEntryStatusController extends BaseController {
 
   protected async executeImpl(req: DecodedExpressRequest, res: Response): Promise<void | any> {
     const { id: userId } = req.decoded;
-    const { id: transactionId, entryId } = req.params;
+    const transactionId = String(req.params.id);
+    const entryId = String(req.params.entryId);
     try {
       const result = await this.useCase.execute({
         transactionId,
@@ -131,7 +133,8 @@ export class DeleteEntryController extends BaseController {
 
   protected async executeImpl(req: DecodedExpressRequest, res: Response): Promise<void | any> {
     const { id: userId } = req.decoded;
-    const { id: transactionId, entryId } = req.params;
+    const transactionId = String(req.params.id);
+    const entryId = String(req.params.entryId);
     try {
       const result = await this.useCase.execute({
         transactionId,
