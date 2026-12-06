@@ -514,7 +514,7 @@ export class Repository implements Interface {
         const data = await this.model.findAll({
             attributes: [
                 [col("reference_month"), "month"],
-                [literal(`SUM(CASE WHEN "Transactions"."type" = 'Credit' AND "Transactions"."payment_method" != 'envelope.transaction.payment_method.Reallocation' THEN "Transactions"."amount" WHEN "Transactions"."type" = 'Debit' AND "Transactions"."payment_method" = 'envelope.transaction.payment_method.Reallocation' THEN -"Transactions"."amount" ELSE 0 END)`), "amount"]
+                [literal(`SUM(CASE WHEN "Transactions"."type" = 'Credit' AND "Transactions"."payment_method" IS DISTINCT FROM 'envelope.transaction.payment_method.Reallocation' THEN "Transactions"."amount" WHEN "Transactions"."type" = 'Debit' AND "Transactions"."payment_method" = 'envelope.transaction.payment_method.Reallocation' THEN -"Transactions"."amount" ELSE 0 END)`), "amount"]
             ],
             include: [
                 {

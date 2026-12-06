@@ -96,7 +96,7 @@ export class Repository implements Interface {
                 'color',
                 [col('EnvelopesAmounts.amount'), 'envelope_amount'],
                 [literal(`SUM(CASE WHEN "Transactions"."type" = 'Credit' THEN ${completedAmountExpr} WHEN "Transactions"."payment_method" = 'envelope.transaction.payment_method.Reallocation' AND "Transactions"."type" = 'Debit' THEN -(${completedAmountExpr}) ELSE 0 END)`), 'effective_budget'],
-                [literal(`SUM(CASE WHEN "Transactions"."payment_method" != 'envelope.transaction.payment_method.Reallocation' AND "Transactions"."type" = 'Debit' THEN ${completedAmountExpr} ELSE 0 END)`), 'total_debit_no_realloc'],
+                [literal(`SUM(CASE WHEN "Transactions"."payment_method" IS DISTINCT FROM 'envelope.transaction.payment_method.Reallocation' AND "Transactions"."type" = 'Debit' THEN ${completedAmountExpr} ELSE 0 END)`), 'total_debit_no_realloc'],
             ],
             where: {
                 id,
@@ -143,7 +143,7 @@ export class Repository implements Interface {
                 'color',
                 [col('EnvelopesAmounts.amount'), 'envelope_amount'],
                 [literal(`SUM(CASE WHEN "Transactions"."type" = 'Credit' THEN ${completedAmountExpr} WHEN "Transactions"."payment_method" = 'envelope.transaction.payment_method.Reallocation' AND "Transactions"."type" = 'Debit' THEN -(${completedAmountExpr}) ELSE 0 END)`), 'effective_budget'],
-                [literal(`SUM(CASE WHEN "Transactions"."payment_method" != 'envelope.transaction.payment_method.Reallocation' AND "Transactions"."type" = 'Debit' THEN ${completedAmountExpr} ELSE 0 END)`), 'total_debit_no_realloc'],
+                [literal(`SUM(CASE WHEN "Transactions"."payment_method" IS DISTINCT FROM 'envelope.transaction.payment_method.Reallocation' AND "Transactions"."type" = 'Debit' THEN ${completedAmountExpr} ELSE 0 END)`), 'total_debit_no_realloc'],
             ],
             where: {
                 user_id: id,
