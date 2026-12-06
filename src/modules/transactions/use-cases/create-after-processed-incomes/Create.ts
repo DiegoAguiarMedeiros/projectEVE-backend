@@ -175,13 +175,46 @@ export class Create implements UseCase<CreateDTO, Promise<Response>> {
           Math.round((totalIncome - debtAmountForMonth) * 100) / 100
         );
 
+        // Distribui remainingIncome em centavos usando o método do maior resto
+        // para garantir que a soma das parcelas seja exatamente igual à renda restante.
+        const allocatedAmounts = new Map<string, number>();
+        if (otherPercentageSum > 0 && remainingIncome > 0) {
+          const remainingCents = Math.round(remainingIncome * 100);
+          const shares = otherEnvelopes
+            .filter((e) => e.percentage.value > 0)
+            .map((e, idx) => {
+              const exactCents = remainingCents * (e.percentage.value / otherPercentageSum);
+              const baseCents = Math.floor(exactCents);
+              return {
+                id: e.id.toString(),
+                baseCents,
+                remainder: exactCents - baseCents,
+                idx,
+              };
+            });
+
+          const allocatedBaseCents = shares.reduce((sum, s) => sum + s.baseCents, 0);
+          let leftoverCents = remainingCents - allocatedBaseCents;
+
+          const byRemainder = [...shares].sort(
+            (a, b) => b.remainder - a.remainder || a.idx - b.idx
+          );
+          for (const share of byRemainder) {
+            if (leftoverCents <= 0) break;
+            share.baseCents += 1;
+            leftoverCents -= 1;
+          }
+
+          for (const share of shares) {
+            allocatedAmounts.set(share.id, share.baseCents / 100);
+          }
+        }
+
         envelopes.forEach(envelope => {
           const isDebts = envelope.name.value === 'debts';
           const envelopeAmount = isDebts
             ? debtAmountForMonth
-            : (otherPercentageSum > 0
-                ? Math.round(remainingIncome * (envelope.percentage.value / otherPercentageSum) * 100) / 100
-                : 0);
+            : (allocatedAmounts.get(envelope.id.toString()) ?? 0);
 
           if (envelopeAmount > 0) {
             creditPromises.push(
