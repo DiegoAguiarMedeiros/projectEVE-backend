@@ -87,6 +87,9 @@ export class ProcessedIncomes extends AggregateRoot<ProcessedIncomesProps> {
   get isSplitted(): boolean {
     return this.props.isSplitted;
   }
+  public updateIsSplitted(isSplitted: boolean): void {
+    this.props.isSplitted = isSplitted;
+  }
   get shouldAddFixedExpenses(): boolean {
     return this.props.shouldAddFixedExpenses ?? true;
   }

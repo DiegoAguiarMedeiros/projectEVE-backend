@@ -27,7 +27,11 @@ const makeEnvelope = (id: string, name: string, percentage: number, order: numbe
     new UniqueEntityID(id)
   ).getValue();
 
-const makeProcessedIncome = (id: string, amount: number): ProcessedIncomes =>
+const makeProcessedIncome = (
+  id: string,
+  amount: number,
+  overrides: { isReprocessed?: boolean; shouldAddFixedExpenses?: boolean } = {}
+): ProcessedIncomes =>
   ProcessedIncomes.create(
     {
       description: Description.create({ description: 'Renda' }).getValue(),
@@ -37,9 +41,9 @@ const makeProcessedIncome = (id: string, amount: number): ProcessedIncomes =>
       day: Day.create({ day: 5 }).getValue(),
       totalIncomeProcessed: Balance.create({ balance: amount }).getValue(),
       processedAt: new Date(),
-      isReprocessed: false,
+      isReprocessed: overrides.isReprocessed ?? false,
       isSplitted: true,
-      shouldAddFixedExpenses: false,
+      shouldAddFixedExpenses: overrides.shouldAddFixedExpenses ?? false,
     },
     new UniqueEntityID(id)
   ).getValue();
@@ -98,5 +102,52 @@ describe('CreateAfterProcessedIncomes (Create)', () => {
   it('distribui R$ 1.442,69 sem perder centavos por arredondamento', async () => {
     const { total } = await runForAmount(1442.69);
     expect(total).toBe(1442.69);
+  });
+
+  it('ao reprocessar (editar renda), apaga apenas créditos/metas pendentes e não recria despesas fixas', async () => {
+    const createUseCase = { execute: jest.fn().mockResolvedValue(right(Result.ok<void>())) };
+    const processedIncomesRepo = {
+      getOnlyById: jest.fn().mockResolvedValue(
+        makeProcessedIncome('pi-edit', 2900.0, { isReprocessed: true, shouldAddFixedExpenses: true })
+      ),
+    };
+    const envelopesRepo = { getAll: jest.fn().mockResolvedValue(envelopes) };
+    const fixedExpensesRepo = {
+      getAll: jest.fn().mockResolvedValue([
+        {
+          envelopeId: { value: 'env-housing' },
+          description: { value: 'Aluguel' },
+          amount: { value: 1000 },
+          paymentDay: { value: 5 },
+          paymentMethod: 'envelope.transaction.payment_method.Pix',
+        },
+      ]),
+    };
+    const goalsRepo = { getAll: jest.fn().mockResolvedValue([]) };
+    const deleteAll = { execute: jest.fn().mockResolvedValue(right(Result.ok<void>())) };
+    const transactionsRepo = {
+      getDebtTransactionsByMonth: jest.fn().mockResolvedValue([]),
+      getMonthlyProcessedCreditsByEnvelope: jest.fn().mockResolvedValue(0),
+    };
+
+    const useCase = new Create(
+      processedIncomesRepo as any,
+      createUseCase as any,
+      envelopesRepo as any,
+      fixedExpensesRepo as any,
+      goalsRepo as any,
+      deleteAll as any,
+      transactionsRepo as any
+    );
+
+    const result = await useCase.execute({ processedIncomesId: 'pi-edit' });
+    expect(result.isRight()).toBe(true);
+    expect(deleteAll.execute).toHaveBeenCalledWith({
+      processedIncomesId: 'pi-edit',
+      onlyCredits: true,
+      goalsEnvelopeId: 'env-goals',
+    });
+    const debitCalls = createUseCase.execute.mock.calls.filter((c) => c[0].type === 'Debit');
+    expect(debitCalls).toHaveLength(0);
   });
 });

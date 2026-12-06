@@ -53,6 +53,7 @@ export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>
 
             if (data.fieldUpdate.description) processedIncome.updateDescription(description)
             if (data.fieldUpdate.totalIncomeProcessed) processedIncome.updateTotalIncomeProcessed(totalIncomeProcessed)
+            if (data.fieldUpdate.isSplitted !== undefined) processedIncome.updateIsSplitted(data.fieldUpdate.isSplitted)
 
             if (data.fieldUpdate.envelopeId !== undefined) {
                 if (data.fieldUpdate.envelopeId === null || data.fieldUpdate.envelopeId === '') {
@@ -72,7 +73,7 @@ export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>
             processedIncome.update();
             const updateData = await this.repo.update(processedIncome.id.toString(), processedIncome);
             if (updateData) {
-                this.domainEvents.dispatchEventsForAggregate(processedIncome.id);
+                await this.domainEvents.dispatchEventsForAggregate(processedIncome.id);
                 return right(Result.ok<void>()) as UpdateResponse;
             };
 

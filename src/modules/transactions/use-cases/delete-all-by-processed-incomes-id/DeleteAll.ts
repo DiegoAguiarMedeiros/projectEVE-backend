@@ -29,7 +29,7 @@ export class DeleteAll implements UseCase<DeleteAllDTO, Promise<Response>> {
 
   public async execute(request: DeleteAllDTO): Promise<Response> {
     try {
-      const { processedIncomesId } = request;
+      const { processedIncomesId, onlyCredits, goalsEnvelopeId } = request;
 
       const transactions = await this.transactionsRepo.getAllByProcessedIncomesId(processedIncomesId);
 
@@ -37,7 +37,17 @@ export class DeleteAll implements UseCase<DeleteAllDTO, Promise<Response>> {
         return left(new DeleteAllErrors.ProcessedIncomesDoesntExistError(processedIncomesId));
       }
 
-      for (const transaction of transactions) {
+      const toDelete = onlyCredits
+        ? transactions.filter(
+            (tx) =>
+              tx.type === 'Credit' ||
+              (goalsEnvelopeId &&
+                tx.envelopeId.value === goalsEnvelopeId &&
+                tx.status === 'transaction.status.pending')
+          )
+        : transactions;
+
+      for (const transaction of toDelete) {
         await this.deleteUseCase.execute({ id: transaction.id.toString(), userId: '' });
       }
 

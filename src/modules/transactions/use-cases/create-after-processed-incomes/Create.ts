@@ -73,7 +73,12 @@ export class Create implements UseCase<CreateDTO, Promise<Response>> {
 
 
       if (processedIncomes.isReprocessed) {
-        await this.deleteAllByProcessedIncomes.execute({ processedIncomesId })
+        const goalsEnvelope = envelopes.find((e) => e.name.value === 'goals');
+        await this.deleteAllByProcessedIncomes.execute({
+          processedIncomesId,
+          onlyCredits: true,
+          goalsEnvelopeId: goalsEnvelope?.id.toString(),
+        });
       }
 
 
@@ -90,6 +95,8 @@ export class Create implements UseCase<CreateDTO, Promise<Response>> {
             description: `deposit.salary|${processedIncomes.month.value}/${processedIncomes.year.value}`,
             amount: processedIncomes.totalIncomeProcessed.value,
             date: new Date(processedIncomes.year.value, processedIncomes.month.value - 1, validDay),
+            referenceYear: processedIncomes.year.value,
+            referenceMonth: processedIncomes.month.value,
             type: "Credit",
             status: "transaction.status.completed",
             paymentMethod: 'envelope.transaction.payment_method.Cash',
@@ -98,7 +105,7 @@ export class Create implements UseCase<CreateDTO, Promise<Response>> {
           });
         }
 
-        if (processedIncomes.shouldAddFixedExpenses && fixedExpenses) {
+        if (!processedIncomes.isReprocessed && processedIncomes.shouldAddFixedExpenses && fixedExpenses) {
           for (const fixedExpense of fixedExpenses) {
             const validDay = clampDay(processedIncomes.year.value, processedIncomes.month.value, fixedExpense.paymentDay.value);
             await this.createUseCase.execute({
@@ -264,7 +271,7 @@ export class Create implements UseCase<CreateDTO, Promise<Response>> {
         await Promise.allSettled(creditPromises);
         await Promise.allSettled(goalPromises);
 
-        if (processedIncomes.shouldAddFixedExpenses && fixedExpenses) {
+        if (!processedIncomes.isReprocessed && processedIncomes.shouldAddFixedExpenses && fixedExpenses) {
           for (const fixedExpense of fixedExpenses) {
             const validDay = clampDay(processedIncomes.year.value, processedIncomes.month.value, fixedExpense.paymentDay.value);
             await this.createUseCase.execute({
