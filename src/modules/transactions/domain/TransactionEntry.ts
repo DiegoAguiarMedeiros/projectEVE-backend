@@ -1,3 +1,4 @@
+import { PaymentMethod } from "./PaymentMethod";
 import { TransactionsStatus } from "./TransactionsStatus";
 
 export interface TransactionEntryProps {
@@ -7,6 +8,9 @@ export interface TransactionEntryProps {
   date: Date;
   note?: string;
   status: TransactionsStatus;
+  paymentMethod?: PaymentMethod;
+  creditCardId?: string;
+  creditCardName?: string;
 }
 
 export function parseDateOnly(value: string | Date): Date {
@@ -24,6 +28,8 @@ export function aggregateEntries(entries: TransactionEntryProps[]): {
   latestDate: Date;
   status: TransactionsStatus;
   completedAmount: number;
+  paymentMethod?: PaymentMethod;
+  creditCardId?: string;
 } {
   if (!entries || entries.length === 0) {
     return {
@@ -31,6 +37,8 @@ export function aggregateEntries(entries: TransactionEntryProps[]): {
       latestDate: new Date(),
       status: "transaction.status.pending",
       completedAmount: 0,
+      paymentMethod: undefined,
+      creditCardId: undefined,
     };
   }
 
@@ -74,10 +82,20 @@ export function aggregateEntries(entries: TransactionEntryProps[]): {
     status = "transaction.status.overdue";
   }
 
+  const singleEntry = entries.length === 1 ? entries[0] : undefined;
+  const paymentMethod = singleEntry?.paymentMethod;
+  const creditCardId =
+    paymentMethod === "envelope.transaction.payment_method.CreditCard" ||
+    paymentMethod === "envelope.transaction.payment_method.DebitCard"
+      ? singleEntry?.creditCardId
+      : undefined;
+
   return {
     totalAmount: Math.round(totalAmount * 100) / 100,
     latestDate,
     status,
     completedAmount: Math.round(completedAmount * 100) / 100,
+    paymentMethod,
+    creditCardId,
   };
 }

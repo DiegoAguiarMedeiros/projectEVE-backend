@@ -1,3 +1,4 @@
+import { CardType } from "../domain/CardType";
 import { Flags } from "../domain/Flags";
 
 
@@ -5,6 +6,9 @@ export interface CreditCardDTO {
   id: string;
   name: string;
   flag: Flags;
+  type?: CardType;
+  closingDay?: number | null;
+  dueDay?: number | null;
   active: boolean;
   userId: string;
 }
@@ -15,7 +19,7 @@ export interface CreditCardUpdateFiledDTO extends Omit<
 > { }
 
 export interface CreditCardIdDTO extends Omit<
-  CreditCardDTO, 'name' | 'flag' | 'active'
+  CreditCardDTO, 'name' | 'flag' | 'type' | 'closingDay' | 'dueDay' | 'active'
 > { }
 
 export interface CreateDTO extends Omit<CreditCardDTO, 'id'> { }

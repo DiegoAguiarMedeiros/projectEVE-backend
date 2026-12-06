@@ -1,6 +1,7 @@
 import { Model, DataTypes } from 'sequelize';
 import sequelize from '../config/config';
 import Envelopes from './Envelopes';
+import CreditCards from './CreditCards';
 
 class Debts extends Model { }
 
@@ -50,7 +51,35 @@ Debts.init({
         type: DataTypes.ENUM('debt.status.pending', 'debt.status.paid', 'debt.status.overdue'),
         allowNull: false,
         defaultValue: 'debt.status.pending'
-    }
+    },
+    debt_type: {
+        type: DataTypes.ENUM(
+            'Loan',
+            'Financing',
+            'CreditCard',
+            'Installment',
+            'Overdraft',
+            'Personal',
+            'Taxes',
+            'Other'
+        ),
+        allowNull: false,
+        defaultValue: 'Other',
+    },
+    credit_card_id: {
+        type: DataTypes.UUID,
+        allowNull: true,
+        references: {
+            model: CreditCards,
+            key: 'id',
+        },
+        onDelete: 'SET NULL',
+        onUpdate: 'CASCADE',
+    },
+    start_date: {
+        type: DataTypes.DATEONLY,
+        allowNull: true,
+    },
 }, {
     sequelize,
     modelName: 'Debts',

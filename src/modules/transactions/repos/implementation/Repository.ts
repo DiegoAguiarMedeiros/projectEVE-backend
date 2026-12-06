@@ -1,7 +1,7 @@
 import { Op, Sequelize } from "sequelize";
 import { Interface } from "../Interface";
 import { TransactionsMap as Mapper } from "../../mappers";
-import { TransactionEntryProps, Transactions, TransactionsStatus, parseDateOnly } from "../../domain";
+import { PaymentMethod, TransactionEntryProps, Transactions, TransactionsStatus, parseDateOnly, isCardPaymentMethod } from "../../domain";
 import dayjs from "dayjs"; // ou use Date diretamente se preferir não adicionar uma dependência
 export class Repository implements Interface {
 
@@ -15,6 +15,41 @@ export class Repository implements Interface {
         this.entryModel = this.models.TransactionEntries;
     }
 
+    private notReallocationCondition() {
+        return {
+            [Op.or]: [
+                { [Op.ne]: 'envelope.transaction.payment_method.Reallocation' },
+                { [Op.is]: null },
+            ],
+        };
+    }
+
+    private getEntryCreditCardInclude() {
+        if (!this.models.CreditCards) return [];
+        return [
+            {
+                model: this.models.CreditCards,
+                as: 'CreditCard',
+                attributes: ['name'],
+                required: false,
+            },
+        ];
+    }
+
+    private mapEntryPlain(plain: any): TransactionEntryProps {
+        return {
+            id: plain.id,
+            transactionId: plain.transaction_id,
+            amount: Number(plain.amount),
+            date: parseDateOnly(plain.date),
+            note: plain.note ?? undefined,
+            status: plain.status,
+            paymentMethod: plain.payment_method ?? undefined,
+            creditCardId: plain.credit_card_id ?? undefined,
+            creditCardName: plain.CreditCard?.name ?? undefined,
+        };
+    }
+
     private getEntriesInclude() {
         if (!this.entryModel) return [];
         return [
@@ -23,6 +58,7 @@ export class Repository implements Interface {
                 as: 'Entries',
                 separate: true,
                 order: [['date', 'DESC'], ['created_at', 'DESC']],
+                include: this.getEntryCreditCardInclude(),
             },
         ];
     }
@@ -54,7 +90,11 @@ export class Repository implements Interface {
 
         const rawData = await Mapper.toPersistence(data);
         const [updatedRows] = await this.model.update(
-            { ...rawData, credit_card_id: rawData.credit_card_id === undefined ? null : rawData.credit_card_id },
+            {
+                ...rawData,
+                payment_method: rawData.payment_method === undefined ? null : rawData.payment_method,
+                credit_card_id: rawData.credit_card_id === undefined ? null : rawData.credit_card_id,
+            },
             {
                 where: {
                     id,
@@ -139,9 +179,7 @@ export class Repository implements Interface {
         const whereClause: any = {
             reference_year: year,
             reference_month: month,
-            payment_method: {
-                [Op.ne]: 'envelope.transaction.payment_method.Reallocation',
-            },
+            payment_method: this.notReallocationCondition(),
             [Op.or]: [
                 { type: 'Debit' },
                 { processed_incomes_id: null },
@@ -194,9 +232,7 @@ export class Repository implements Interface {
         const whereClause: any = {
             reference_year: year,
             reference_month: month,
-            payment_method: {
-                [Op.ne]: 'envelope.transaction.payment_method.Reallocation',
-            },
+            payment_method: this.notReallocationCondition(),
             [Op.or]: [
                 { type: 'Debit' },
                 { processed_incomes_id: null },
@@ -333,7 +369,7 @@ export class Repository implements Interface {
             where: {
                 type: "Credit",
                 status: "transaction.status.completed",
-                payment_method: { [Op.ne]: 'envelope.transaction.payment_method.Reallocation' },
+                payment_method: this.notReallocationCondition(),
                 reference_year: year,
                 reference_month: month,
             },
@@ -356,7 +392,7 @@ export class Repository implements Interface {
             where: {
                 type: "Credit",
                 status: "transaction.status.completed",
-                payment_method: { [Op.ne]: 'envelope.transaction.payment_method.Reallocation' },
+                payment_method: this.notReallocationCondition(),
                 reference_year: year,
                 reference_month: month,
             },
@@ -396,7 +432,7 @@ export class Repository implements Interface {
             where: {
                 type: "Credit",
                 status: "transaction.status.completed",
-                payment_method: { [Op.ne]: 'envelope.transaction.payment_method.Reallocation' },
+                payment_method: this.notReallocationCondition(),
                 ...cumulativeWhere,
             },
         });
@@ -432,7 +468,7 @@ export class Repository implements Interface {
             ],
             where: {
                 type: "Debit",
-                payment_method: { [Op.ne]: 'envelope.transaction.payment_method.Reallocation' },
+                payment_method: this.notReallocationCondition(),
                 reference_year: year,
                 reference_month: month,
             },
@@ -461,7 +497,7 @@ export class Repository implements Interface {
             where: {
                 type: "Credit",
                 status: "transaction.status.completed",
-                payment_method: { [Op.ne]: 'envelope.transaction.payment_method.Reallocation' },
+                payment_method: this.notReallocationCondition(),
                 reference_year: year
             },
             group: [col("reference_month")],
@@ -524,7 +560,7 @@ export class Repository implements Interface {
             ],
             where: {
                 type: "Debit",
-                payment_method: { [Op.ne]: 'envelope.transaction.payment_method.Reallocation' },
+                payment_method: this.notReallocationCondition(),
                 reference_year: year
             },
             group: [col("reference_month")],
@@ -687,6 +723,19 @@ export class Repository implements Interface {
         return data.map((e: any) => Mapper.toDomain(e));
     }
 
+    async getMonthlyProcessedCreditsByEnvelope(envelopeId: string, year: number, month: number): Promise<number> {
+        const total = await this.model.sum('amount', {
+            where: {
+                envelope_id: envelopeId,
+                type: 'Credit',
+                processed_incomes_id: { [Op.not]: null },
+                reference_year: year,
+                reference_month: month,
+            },
+        });
+        return Number(total) || 0;
+    }
+
     async getOrphanedTransactionsByMonth(userId: string, year: number, month: number): Promise<Transactions[]> {
         const envelopes = await this.models.Envelopes.findAll({
             attributes: ['id'],
@@ -752,6 +801,10 @@ export class Repository implements Interface {
                     date: entry.date,
                     note: entry.note ?? null,
                     status: entry.status ?? transaction.status,
+                    payment_method: entry.paymentMethod ?? transaction.paymentMethod ?? null,
+                    credit_card_id: isCardPaymentMethod(entry.paymentMethod ?? transaction.paymentMethod)
+                        ? (entry.creditCardId ?? transaction.creditCardId?.value ?? null)
+                        : null,
                 }))
             );
         }
@@ -775,16 +828,13 @@ export class Repository implements Interface {
             date: entry.date,
             note: entry.note ?? null,
             status: entry.status ?? 'transaction.status.pending',
+            payment_method: entry.paymentMethod ?? null,
+            credit_card_id: isCardPaymentMethod(entry.paymentMethod)
+                ? (entry.creditCardId ?? null)
+                : null,
         });
         const plain = created.get ? created.get({ plain: true }) : created;
-        return {
-            id: plain.id,
-            transactionId: plain.transaction_id,
-            amount: Number(plain.amount),
-            date: parseDateOnly(plain.date),
-            note: plain.note ?? undefined,
-            status: plain.status,
-        };
+        return this.mapEntryPlain(plain);
     }
 
     async updateEntry(
@@ -796,6 +846,15 @@ export class Repository implements Interface {
         if (entry.date !== undefined) payload.date = entry.date;
         if (entry.note !== undefined) payload.note = entry.note ?? null;
         if (entry.status !== undefined) payload.status = entry.status;
+        if (entry.paymentMethod !== undefined) {
+            payload.payment_method = entry.paymentMethod ?? null;
+            if (!isCardPaymentMethod(entry.paymentMethod)) {
+                payload.credit_card_id = null;
+            }
+        }
+        if (entry.creditCardId !== undefined) {
+            payload.credit_card_id = entry.creditCardId ?? null;
+        }
 
         const [updatedRows] = await this.entryModel.update(payload, {
             where: { id: entryId },
@@ -821,17 +880,11 @@ export class Repository implements Interface {
     async getEntryById(entryId: string): Promise<TransactionEntryProps | null> {
         const found = await this.entryModel.findOne({
             where: { id: entryId },
+            include: this.getEntryCreditCardInclude(),
         });
         if (!found) return null;
         const plain = found.get ? found.get({ plain: true }) : found;
-        return {
-            id: plain.id,
-            transactionId: plain.transaction_id,
-            amount: Number(plain.amount),
-            date: parseDateOnly(plain.date),
-            note: plain.note ?? undefined,
-            status: plain.status,
-        };
+        return this.mapEntryPlain(plain);
     }
 
     async getEntriesByTransactionId(transactionId: string): Promise<TransactionEntryProps[]> {
@@ -839,17 +892,11 @@ export class Repository implements Interface {
         const rows = await this.entryModel.findAll({
             where: { transaction_id: transactionId },
             order: [['date', 'DESC'], ['created_at', 'DESC']],
+            include: this.getEntryCreditCardInclude(),
         });
         return rows.map((r: any) => {
             const plain = r.get ? r.get({ plain: true }) : r;
-            return {
-                id: plain.id,
-                transactionId: plain.transaction_id,
-                amount: Number(plain.amount),
-                date: parseDateOnly(plain.date),
-                note: plain.note ?? undefined,
-                status: plain.status,
-            };
+            return this.mapEntryPlain(plain);
         });
     }
 
@@ -870,18 +917,15 @@ export class Repository implements Interface {
                 date: entry.date,
                 note: entry.note ?? null,
                 status: entry.status ?? 'transaction.status.pending',
+                payment_method: entry.paymentMethod ?? null,
+                credit_card_id: isCardPaymentMethod(entry.paymentMethod)
+                    ? (entry.creditCardId ?? null)
+                    : null,
             }))
         );
         return created.map((r: any) => {
             const plain = r.get ? r.get({ plain: true }) : r;
-            return {
-                id: plain.id,
-                transactionId: plain.transaction_id,
-                amount: Number(plain.amount),
-                date: parseDateOnly(plain.date),
-                note: plain.note ?? undefined,
-                status: plain.status,
-            };
+            return this.mapEntryPlain(plain);
         });
     }
 
@@ -889,18 +933,24 @@ export class Repository implements Interface {
         transactionId: string,
         amount: number,
         date: Date,
-        status: TransactionsStatus
+        status: TransactionsStatus,
+        paymentMethod?: PaymentMethod | null,
+        creditCardId?: string | null
     ): Promise<void> {
-        await this.model.update(
-            {
-                amount: Number(amount),
-                date,
-                status,
-            },
-            {
-                where: { id: transactionId },
-            }
-        );
+        const payload: any = {
+            amount: Number(amount),
+            date,
+            status,
+        };
+        if (paymentMethod !== undefined) {
+            payload.payment_method = paymentMethod;
+        }
+        if (creditCardId !== undefined) {
+            payload.credit_card_id = creditCardId;
+        }
+        await this.model.update(payload, {
+            where: { id: transactionId },
+        });
     }
 
 }

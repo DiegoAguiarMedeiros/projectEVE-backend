@@ -8,7 +8,14 @@ import { Id } from "../../../../shared/domain/Id";
 import { Name } from "../../../../shared/domain/Name";
 import { Result, left, right } from "../../../../shared/core/Result";
 import { CreateDTO } from "../../dtos";
-import { Flag, CreditCard } from "../../domain";
+import { Flag, CreditCard, CardType, isValidCardType } from "../../domain";
+
+function parseInvoiceDay(value: unknown): number | null {
+  if (value === undefined || value === null || value === '') return null;
+  const num = Number(value);
+  if (!Number.isInteger(num) || num < 1 || num > 31) return NaN;
+  return num;
+}
 
 export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>> {
   private creditCardRepo: ICreditCardRepo;
@@ -34,6 +41,18 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
     const flag: Flag = flagOrError.getValue();
     const userId: Id = userIdOrError.getValue();
 
+    const cardType: CardType = request.type === undefined ? 'Credit' : (isValidCardType(request.type) ? request.type : ('' as any));
+    if (!isValidCardType(cardType)) {
+      return left(Result.fail<void>('Invalid card type')) as CreateResponse;
+    }
+
+    const supportsCredit = cardType === 'Credit' || cardType === 'Both';
+    const closingDay = supportsCredit ? parseInvoiceDay(request.closingDay) : null;
+    const dueDay = supportsCredit ? parseInvoiceDay(request.dueDay) : null;
+    if (Number.isNaN(closingDay) || Number.isNaN(dueDay)) {
+      return left(Result.fail<void>('Closing day and due day must be integers between 1 and 31')) as CreateResponse;
+    }
+
     try {
 
       const checkname = await this.creditCardRepo.checkName(request.name, request.userId.toString());
@@ -47,6 +66,9 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
         name,
         userId,
         flag,
+        type: cardType,
+        closingDay,
+        dueDay,
         active: request.active,
       }, new UniqueEntityID());
 

@@ -31,13 +31,38 @@ describe("Transaction Entries Use Cases", () => {
   describe("aggregateEntries", () => {
     it("sums amounts, picks latest date, and computes partial/completed status", () => {
       const agg = aggregateEntries([
-        { amount: 20, date: new Date("2026-12-02T12:00:00"), status: "transaction.status.completed" },
-        { amount: 35.5, date: new Date("2026-12-10T12:00:00"), status: "transaction.status.pending" },
+        {
+          amount: 20,
+          date: new Date("2026-12-02T12:00:00"),
+          status: "transaction.status.completed",
+          paymentMethod: "envelope.transaction.payment_method.Pix",
+        },
+        {
+          amount: 35.5,
+          date: new Date("2026-12-10T12:00:00"),
+          status: "transaction.status.pending",
+          paymentMethod: "envelope.transaction.payment_method.CreditCard",
+          creditCardId: "cc-1",
+        },
       ]);
       expect(agg.totalAmount).toBe(55.5);
       expect(agg.completedAmount).toBe(20);
       expect(agg.status).toBe("transaction.status.pending");
       expect(agg.latestDate.getDate()).toBe(10);
+      expect(agg.paymentMethod).toBeUndefined();
+      expect(agg.creditCardId).toBeUndefined();
+
+      const aggSingle = aggregateEntries([
+        {
+          amount: 20,
+          date: new Date("2026-12-02T12:00:00"),
+          status: "transaction.status.completed",
+          paymentMethod: "envelope.transaction.payment_method.CreditCard",
+          creditCardId: "cc-1",
+        },
+      ]);
+      expect(aggSingle.paymentMethod).toBe("envelope.transaction.payment_method.CreditCard");
+      expect(aggSingle.creditCardId).toBe("cc-1");
 
       const aggAllPaid = aggregateEntries([
         { amount: 20, date: new Date("2026-12-02T12:00:00"), status: "transaction.status.completed" },
@@ -71,15 +96,32 @@ describe("Transaction Entries Use Cases", () => {
       amount: 30,
       date: "2026-12-05",
       note: "Corrida centro",
+      paymentMethod: "envelope.transaction.payment_method.Pix",
     });
 
     expect(result.isRight()).toBe(true);
     expect(repo.createEntry).toHaveBeenCalledTimes(2);
+    expect(repo.createEntry).toHaveBeenNthCalledWith(
+      1,
+      "tx-1",
+      expect.objectContaining({
+        paymentMethod: "envelope.transaction.payment_method.DebitCard",
+      })
+    );
+    expect(repo.createEntry).toHaveBeenNthCalledWith(
+      2,
+      "tx-1",
+      expect.objectContaining({
+        paymentMethod: "envelope.transaction.payment_method.Pix",
+      })
+    );
     expect(repo.syncTransactionAggregates).toHaveBeenCalledWith(
       "tx-1",
       55,
       expect.any(Date),
-      "transaction.status.pending"
+      "transaction.status.pending",
+      null,
+      null
     );
     expect(envelopeRepo.adjustAmount).not.toHaveBeenCalled();
   });

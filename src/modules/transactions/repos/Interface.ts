@@ -1,6 +1,6 @@
 
 import { ICRUD } from "../../../shared/domain/repos/ICRUD";
-import { TransactionEntryProps, Transactions, TransactionsStatus, TransactionsType } from "../domain";
+import { PaymentMethod, TransactionEntryProps, Transactions, TransactionsStatus, TransactionsType } from "../domain";
 
 export interface Interface extends ICRUD<Transactions> {
     countAll?(id: string): Promise<number>;
@@ -20,6 +20,7 @@ export interface Interface extends ICRUD<Transactions> {
     countUpcomingPendingTransaction?(userId: string, year?: number, month?: number): Promise<number>;
     resetToUnprocessed(processedIncomesId: string): Promise<void>;
     getDebtTransactionsByMonth(userId: string, year: number, month: number): Promise<Transactions[]>;
+    getMonthlyProcessedCreditsByEnvelope?(envelopeId: string, year: number, month: number): Promise<number>;
     resetDebtsByMonth(userId: string, year: number, month: number): Promise<void>;
     getOrphanedTransactionsByMonth(userId: string, year: number, month: number): Promise<Transactions[]>;
     deleteOrphanedByUserAndMonth(userId: string, year: number, month: number): Promise<void>;
@@ -33,5 +34,12 @@ export interface Interface extends ICRUD<Transactions> {
     getEntryById?(entryId: string): Promise<TransactionEntryProps | null>;
     getEntriesByTransactionId?(transactionId: string): Promise<TransactionEntryProps[]>;
     replaceEntries?(transactionId: string, entries: Omit<TransactionEntryProps, 'transactionId'>[]): Promise<TransactionEntryProps[]>;
-    syncTransactionAggregates?(transactionId: string, amount: number, date: Date, status: TransactionsStatus): Promise<void>;
+    syncTransactionAggregates?(
+        transactionId: string,
+        amount: number,
+        date: Date,
+        status: TransactionsStatus,
+        paymentMethod?: PaymentMethod | null,
+        creditCardId?: string | null
+    ): Promise<void>;
 }

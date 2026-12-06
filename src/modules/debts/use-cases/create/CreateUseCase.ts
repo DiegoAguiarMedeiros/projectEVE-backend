@@ -11,7 +11,7 @@ import { UseCase } from "../../../../shared/core/UseCase";
 import { CreateResponse } from "./CreateResponse";
 import { PaymentDay } from "../../../../shared/domain/PaymentDay";
 import { CreateDTO } from "../../dtos";
-import { DebtsStatus, Debt } from "../../domain";
+import { DebtsStatus, Debt, DebtType, isValidDebtType } from "../../domain";
 import { CreateErrors } from "./CreateErrors";
 
 export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>> {
@@ -55,6 +55,28 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
     const paymentDay: PaymentDay = PaymentDayOrError.getValue();
 
     const status: DebtsStatus = request.status;
+    const debtType: DebtType = request.debtType === undefined
+      ? 'Other'
+      : (isValidDebtType(request.debtType) ? request.debtType : ('' as any));
+
+    if (!isValidDebtType(debtType)) {
+      return left(Result.fail<void>('Invalid debt type')) as CreateResponse;
+    }
+
+    const creditCardId =
+      debtType === 'CreditCard' && request.creditCardId
+        ? Id.create(new UniqueEntityID(request.creditCardId)).getValue()
+        : null;
+
+    if (debtType === 'CreditCard' && !creditCardId) {
+      return left(Result.fail<void>('Credit card is required for credit card debts')) as CreateResponse;
+    }
+
+    const startDate = request.startDate
+      ? (typeof request.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(request.startDate)
+          ? new Date(`${request.startDate}T12:00:00`)
+          : new Date(request.startDate))
+      : new Date();
 
     try {
 
@@ -66,6 +88,9 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
         paymentDay,
         envelopeId,
         status,
+        debtType,
+        creditCardId,
+        startDate,
       });
 
       

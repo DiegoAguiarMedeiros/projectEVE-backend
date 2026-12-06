@@ -24,6 +24,9 @@ export class CreateController extends BaseController {
       userId: id,
       active: true,
       flag: dto.flag,
+      type: dto.type,
+      closingDay: dto.closingDay,
+      dueDay: dto.dueDay,
     }
 
     try {

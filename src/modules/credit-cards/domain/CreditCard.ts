@@ -5,12 +5,16 @@ import { AggregateRoot } from "../../../shared/domain/AggregateRoot";
 import { Id } from "../../../shared/domain/Id";
 import { Name } from "../../../shared/domain/Name";
 import { UniqueEntityID } from "../../../shared/domain/UniqueEntityID";
+import { CardType } from "./CardType";
 import { Flag } from "./Flag";
 
 
 interface CreditCardProps {
   name: Name;
   flag: Flag;
+  type?: CardType;
+  closingDay?: number | null;
+  dueDay?: number | null;
   active: boolean;
   userId: Id;
 }
@@ -22,6 +26,24 @@ export class CreditCard  extends AggregateRoot<CreditCardProps> {
   }
   public updateFlag(flag: Flag): void {
     this.props.flag = flag;
+  }
+  get type(): CardType {
+    return this.props.type ?? 'Credit';
+  }
+  public updateType(type: CardType): void {
+    this.props.type = type;
+  }
+  get closingDay(): number | null {
+    return this.props.closingDay ?? null;
+  }
+  public updateClosingDay(closingDay: number | null): void {
+    this.props.closingDay = closingDay;
+  }
+  get dueDay(): number | null {
+    return this.props.dueDay ?? null;
+  }
+  public updateDueDay(dueDay: number | null): void {
+    this.props.dueDay = dueDay;
   }
   get active(): boolean {
     return this.props.active;

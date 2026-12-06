@@ -1,4 +1,4 @@
-import { DebtsStatus } from "../domain";
+import { DebtsStatus, DebtType } from "../domain";
 
 
 
@@ -11,6 +11,9 @@ export interface DebtDTO {
     installmentsPaid: number;
     paymentDay: number;
     status: DebtsStatus;
+    debtType?: DebtType;
+    creditCardId?: string | null;
+    startDate?: Date | string | null;
 }
 
 export interface DebtWithoutIdAndEnvelopeIdDTO extends Omit<
@@ -26,7 +29,7 @@ export interface CreateDTO extends DebtWithoutIdAndEnvelopeIdDTO {
 }
 
 export interface DebtIdDTO extends Omit<
-    DebtDTO, 'description' | 'amount' | 'installmentsTotal' | 'installmentsPaid' | 'paymentDay' | 'status' | 'envelopeId'
+    DebtDTO, 'description' | 'amount' | 'installmentsTotal' | 'installmentsPaid' | 'paymentDay' | 'status' | 'envelopeId' | 'debtType' | 'creditCardId' | 'startDate'
 > { }
 
 export interface DeleteDTO extends DebtIdDTO {

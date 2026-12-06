@@ -5,11 +5,13 @@ import { AppError } from "../../../../shared/core/AppError";
 import { left, right, Result } from "../../../../shared/core/Result";
 import { UseCase } from "../../../../shared/core/UseCase";
 import { Description } from "../../../../shared/domain/Description";
+import { Id } from "../../../../shared/domain/Id";
 import { PaymentDay } from "../../../../shared/domain/PaymentDay";
+import { UniqueEntityID } from "../../../../shared/domain/UniqueEntityID";
 
 import { UpdateErrors } from "./UpdateErrors";
 import { UpdateResponse } from "./UpdateResponse";
-import { DebtsStatus } from "../../domain";
+import { DebtsStatus, DebtType, isValidDebtType } from "../../domain";
 import { DomainEvents } from "../../../../shared/domain/events/DomainEvents";
 
 
@@ -71,6 +73,33 @@ export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>
             if (data.fieldUpdate.installmentsPaid) debt.updateInstallmentsPaid(installmentsPaid)
             if (data.fieldUpdate.paymentDay) debt.updatepaymentDay(paymentDay)
             if (data.fieldUpdate.status) debt.updateStatus(status)
+
+            let effectiveDebtType: DebtType = debt.debtType;
+            if (data.fieldUpdate.debtType !== undefined) {
+                if (!isValidDebtType(data.fieldUpdate.debtType)) {
+                    return left(Result.fail<void>('Invalid debt type')) as UpdateResponse;
+                }
+                effectiveDebtType = data.fieldUpdate.debtType;
+                debt.updateDebtType(effectiveDebtType);
+            }
+
+            if (effectiveDebtType !== 'CreditCard') {
+                debt.updateCreditCardId(null);
+            } else if (data.fieldUpdate.creditCardId !== undefined) {
+                const nextCardId = data.fieldUpdate.creditCardId
+                    ? Id.create(new UniqueEntityID(data.fieldUpdate.creditCardId)).getValue()
+                    : null;
+                debt.updateCreditCardId(nextCardId);
+            }
+
+            if (data.fieldUpdate.startDate !== undefined) {
+                const parsedStartDate = data.fieldUpdate.startDate
+                    ? (typeof data.fieldUpdate.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.fieldUpdate.startDate)
+                        ? new Date(`${data.fieldUpdate.startDate}T12:00:00`)
+                        : new Date(data.fieldUpdate.startDate))
+                    : null;
+                debt.updateStartDate(parsedStartDate);
+            }
 
             debt.markUpdated();
 

@@ -16,11 +16,39 @@ import models from '../database/sequelize/models'; // caminho para o index.ts do
 
 (async () => {
   await models.sequelize.sync({ alter: true });
+  for (const enumName of [
+    'enum_transactions_payment_method',
+    'enum_transaction_entries_payment_method',
+    'enum_fixed_expenses_payment_method',
+  ]) {
+    await models.sequelize.query(
+      `DO $$ BEGIN
+         ALTER TYPE "public"."${enumName}" ADD VALUE IF NOT EXISTS 'envelope.transaction.payment_method.DirectDebit';
+       EXCEPTION WHEN undefined_object THEN null;
+       END $$;`
+    );
+  }
   await models.sequelize.query(
     `UPDATE transactions
      SET reference_year = EXTRACT(YEAR FROM date)::int,
          reference_month = EXTRACT(MONTH FROM date)::int
      WHERE reference_year IS NULL OR reference_month IS NULL`
+  );
+  await models.sequelize.query(
+    `UPDATE transaction_entries te
+     SET payment_method = t.payment_method::text::enum_transaction_entries_payment_method,
+         credit_card_id = COALESCE(te.credit_card_id, t.credit_card_id)
+     FROM transactions t
+     WHERE te.transaction_id = t.id
+       AND te.payment_method IS NULL
+       AND t.payment_method IS NOT NULL`
+  );
+  await models.sequelize.query(
+    `UPDATE transactions t
+     SET payment_method = NULL,
+         credit_card_id = NULL
+     WHERE t.payment_method IS DISTINCT FROM 'envelope.transaction.payment_method.Reallocation'
+       AND (SELECT COUNT(*) FROM transaction_entries te WHERE te.transaction_id = t.id) > 1`
   );
   const port = process.env.PORT || 3000;
   const host = process.env.HOST || '192.168.15.7';

@@ -8,7 +8,14 @@ import { TextUtils } from "../../../../shared/utils/TextUtils";
 import { UpdateDTO } from "../../dtos";
 import { UpdateErrors } from "./UpdateErrors";
 import { UpdateResponse } from "./UpdateResponse";
-import { Flag,Flags } from "../../domain";
+import { Flag, Flags, CardType, isValidCardType } from "../../domain";
+
+function parseInvoiceDay(value: unknown): number | null {
+    if (value === undefined || value === null || value === '') return null;
+    const num = Number(value);
+    if (!Number.isInteger(num) || num < 1 || num > 31) return NaN;
+    return num;
+}
 
 
 export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>> {
@@ -55,6 +62,35 @@ export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>
 
             if (data.fieldUpdate.name) creditCard.updateName(name)
             if (data.fieldUpdate.flag) creditCard.updateFlag(flag)
+
+            let effectiveType: CardType = creditCard.type;
+            if (data.fieldUpdate.type !== undefined) {
+                if (!isValidCardType(data.fieldUpdate.type)) {
+                    return left(Result.fail<void>('Invalid card type')) as UpdateResponse;
+                }
+                effectiveType = data.fieldUpdate.type;
+                creditCard.updateType(effectiveType);
+            }
+
+            if (effectiveType === 'Debit') {
+                creditCard.updateClosingDay(null);
+                creditCard.updateDueDay(null);
+            } else {
+                if (data.fieldUpdate.closingDay !== undefined) {
+                    const closingDay = parseInvoiceDay(data.fieldUpdate.closingDay);
+                    if (Number.isNaN(closingDay)) {
+                        return left(Result.fail<void>('Closing day must be an integer between 1 and 31')) as UpdateResponse;
+                    }
+                    creditCard.updateClosingDay(closingDay);
+                }
+                if (data.fieldUpdate.dueDay !== undefined) {
+                    const dueDay = parseInvoiceDay(data.fieldUpdate.dueDay);
+                    if (Number.isNaN(dueDay)) {
+                        return left(Result.fail<void>('Due day must be an integer between 1 and 31')) as UpdateResponse;
+                    }
+                    creditCard.updateDueDay(dueDay);
+                }
+            }
 
             const updateCreditCard = await this.repo.update(data.request.id.toString(), creditCard);
             if (updateCreditCard) return right(Result.ok<void>()) as UpdateResponse;

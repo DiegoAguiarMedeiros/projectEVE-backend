@@ -8,6 +8,7 @@ import { Id } from "../../../shared/domain/Id";
 import { PaymentDay } from "../../../shared/domain/PaymentDay";
 import { UniqueEntityID } from "../../../shared/domain/UniqueEntityID";
 import { DebtsStatus } from "./DebtsStatus";
+import { DebtType } from "./DebtType";
 import { DebtCreated } from "./events/debtCreated";
 import { DebtUpdated } from "./events/debtUpdated";
 import { DebtDeleted } from "./events/debtDeleted";
@@ -20,6 +21,9 @@ interface DebtProps {
   paymentDay: PaymentDay;
   status: DebtsStatus;
   envelopeId: Id;
+  debtType?: DebtType;
+  creditCardId?: Id | null;
+  startDate?: Date | null;
 }
 
 
@@ -63,6 +67,24 @@ export class Debt extends AggregateRoot<DebtProps> {
   }
   public updateStatus(status: DebtsStatus): void {
     this.props.status = status;
+  }
+  get debtType(): DebtType {
+    return this.props.debtType ?? 'Other';
+  }
+  public updateDebtType(debtType: DebtType): void {
+    this.props.debtType = debtType;
+  }
+  get creditCardId(): Id | null {
+    return this.props.creditCardId ?? null;
+  }
+  public updateCreditCardId(creditCardId: Id | null): void {
+    this.props.creditCardId = creditCardId;
+  }
+  get startDate(): Date | null {
+    return this.props.startDate ?? null;
+  }
+  public updateStartDate(startDate: Date | null): void {
+    this.props.startDate = startDate;
   }
   public markUpdated(): void {
     this.addDomainEvent(new DebtUpdated(this));

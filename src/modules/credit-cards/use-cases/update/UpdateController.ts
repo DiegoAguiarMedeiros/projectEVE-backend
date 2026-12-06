@@ -24,6 +24,9 @@ export class UpdateController extends BaseController {
             fieldUpdate: {
                 name: req.body.name,
                 flag: req.body.flag,
+                type: req.body.type,
+                closingDay: req.body.closingDay,
+                dueDay: req.body.dueDay,
                 active: req.body.active,
             }
         }

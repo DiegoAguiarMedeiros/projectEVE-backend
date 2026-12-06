@@ -112,9 +112,11 @@ export class Create implements UseCase<CreateDTO, Promise<Response>> {
               type: "Debit",
               status: "transaction.status.pending",
               paymentMethod: fixedExpense.paymentMethod,
-              creditCardId: fixedExpense.paymentMethod === 'envelope.transaction.payment_method.CreditCard'
-                ? fixedExpense.creditCardId?.value
-                : undefined,
+              creditCardId:
+                fixedExpense.paymentMethod === 'envelope.transaction.payment_method.CreditCard' ||
+                fixedExpense.paymentMethod === 'envelope.transaction.payment_method.DebitCard'
+                  ? fixedExpense.creditCardId?.value
+                  : undefined,
               userId: processedIncomes.userId.value
             });
           }
@@ -128,29 +130,81 @@ export class Create implements UseCase<CreateDTO, Promise<Response>> {
         const limit = pLimit(10);
         const creditPromises: any[] = [];
         const goalPromises: any[] = [];
-        const incomeDay = clampDay(processedIncomes.year.value, processedIncomes.month.value, processedIncomes.day.value);
-        const incomeDate = new Date(processedIncomes.year.value, processedIncomes.month.value - 1, incomeDay);
+        const year = processedIncomes.year.value;
+        const month = processedIncomes.month.value;
+        const totalIncome = processedIncomes.totalIncomeProcessed.value;
+        const incomeDay = clampDay(year, month, processedIncomes.day.value);
+        const incomeDate = new Date(year, month - 1, incomeDay);
+
+        const debtsEnvelope = envelopes.find((e) => e.name.value === 'debts');
+        let debtAmountForMonth = 0;
+
+        if (debtsEnvelope) {
+          const monthlyDebtTxs = await this.transactionsRepo.getDebtTransactionsByMonth(
+            processedIncomes.userId.value,
+            year,
+            month
+          );
+          const monthlyDebtTotal =
+            Math.round(
+              monthlyDebtTxs.reduce((sum, tx) => sum + Number(tx.amount.value), 0) * 100
+            ) / 100;
+
+          const alreadyCredited = this.transactionsRepo.getMonthlyProcessedCreditsByEnvelope
+            ? await this.transactionsRepo.getMonthlyProcessedCreditsByEnvelope(
+                debtsEnvelope.id.toString(),
+                year,
+                month
+              )
+            : 0;
+
+          const remainingDebtNeeded = Math.max(
+            0,
+            Math.round((monthlyDebtTotal - alreadyCredited) * 100) / 100
+          );
+          debtAmountForMonth = Math.min(totalIncome, remainingDebtNeeded);
+        }
+
+        const otherEnvelopes = envelopes.filter((e) => e.name.value !== 'debts');
+        const otherPercentageSum = otherEnvelopes.reduce(
+          (sum, e) => sum + e.percentage.value,
+          0
+        );
+        const remainingIncome = Math.max(
+          0,
+          Math.round((totalIncome - debtAmountForMonth) * 100) / 100
+        );
 
         envelopes.forEach(envelope => {
+          const isDebts = envelope.name.value === 'debts';
+          const envelopeAmount = isDebts
+            ? debtAmountForMonth
+            : (otherPercentageSum > 0
+                ? Math.round(remainingIncome * (envelope.percentage.value / otherPercentageSum) * 100) / 100
+                : 0);
 
-          creditPromises.push(
-            limit(async () => {
-              return await this.createUseCase.execute({
-                processedIncomesId: processedIncomesId,
-                envelopeId: envelope.id.toString(),
-                description: `deposit.salary|${processedIncomes?.month.value}/${processedIncomes?.year.value}`,
-                amount: Math.round(processedIncomes!.totalIncomeProcessed.value * envelope.percentage.value) / 100,
-                date: incomeDate,
-                type: "Credit",
-                status: "transaction.status.completed",
-                paymentMethod: 'envelope.transaction.payment_method.Cash',
-                userId: envelope.userId.value,
-                isTranslatable: true
-              });
-            })
-          );
+          if (envelopeAmount > 0) {
+            creditPromises.push(
+              limit(async () => {
+                return await this.createUseCase.execute({
+                  processedIncomesId: processedIncomesId,
+                  envelopeId: envelope.id.toString(),
+                  description: `deposit.salary|${month}/${year}`,
+                  amount: envelopeAmount,
+                  date: incomeDate,
+                  referenceYear: year,
+                  referenceMonth: month,
+                  type: "Credit",
+                  status: "transaction.status.completed",
+                  paymentMethod: 'envelope.transaction.payment_method.Cash',
+                  userId: envelope.userId.value,
+                  isTranslatable: true
+                });
+              })
+            );
+          }
 
-          if (envelope.name.value === 'goals' && goals) {
+          if (envelope.name.value === 'goals' && goals && envelopeAmount > 0) {
             goals.forEach(goal => {
               goalPromises.push(
                 limit(async () => {
@@ -158,8 +212,10 @@ export class Create implements UseCase<CreateDTO, Promise<Response>> {
                     processedIncomesId: processedIncomesId,
                     envelopeId: goal.envelopeId.value,
                     description: goal.description.value,
-                    amount: Math.round(processedIncomes!.totalIncomeProcessed.value * envelope.percentage.value * goal.percentage.value) / 10000,
+                    amount: Math.round(envelopeAmount * goal.percentage.value) / 100,
                     date: incomeDate,
+                    referenceYear: year,
+                    referenceMonth: month,
                     type: "Debit",
                     status: "transaction.status.pending",
                     paymentMethod: 'envelope.transaction.payment_method.Cash',
@@ -189,9 +245,11 @@ export class Create implements UseCase<CreateDTO, Promise<Response>> {
               type: "Debit",
               status: "transaction.status.pending",
               paymentMethod: fixedExpense.paymentMethod,
-              creditCardId: fixedExpense.paymentMethod === 'envelope.transaction.payment_method.CreditCard'
-                ? fixedExpense.creditCardId?.value
-                : undefined,
+              creditCardId:
+                fixedExpense.paymentMethod === 'envelope.transaction.payment_method.CreditCard' ||
+                fixedExpense.paymentMethod === 'envelope.transaction.payment_method.DebitCard'
+                  ? fixedExpense.creditCardId?.value
+                  : undefined,
               userId: processedIncomes.userId.value
             });
           }

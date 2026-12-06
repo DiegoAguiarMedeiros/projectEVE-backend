@@ -10,6 +10,9 @@ export interface TransactionEntryDTO {
   date: Date | string;
   note?: string;
   status?: TransactionsStatus;
+  paymentMethod?: PaymentMethod;
+  creditCardId?: string;
+  creditCardName?: string;
 }
 
 export interface TransactionsDTO {
@@ -24,7 +27,7 @@ export interface TransactionsDTO {
   date: Date;
   referenceYear?: number;
   referenceMonth?: number;
-  paymentMethod: PaymentMethod;
+  paymentMethod?: PaymentMethod;
   type: TransactionsType;
   status: TransactionsStatus;
   isTranslatable?: boolean;

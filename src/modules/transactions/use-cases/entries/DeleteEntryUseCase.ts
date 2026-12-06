@@ -59,7 +59,9 @@ export class DeleteEntryUseCase implements UseCase<DeleteEntryDTO, Promise<Delet
           transaction.id.toString(),
           agg.totalAmount,
           agg.latestDate,
-          agg.status
+          agg.status,
+          agg.paymentMethod ?? null,
+          agg.creditCardId ?? null
         );
       }
 

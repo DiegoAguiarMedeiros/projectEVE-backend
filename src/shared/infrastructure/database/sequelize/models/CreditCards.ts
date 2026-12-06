@@ -27,6 +27,27 @@ CreditCards.init({
     ),
     allowNull: false,
   },
+  type: {
+    type: DataTypes.ENUM('Credit', 'Debit', 'Both'),
+    allowNull: false,
+    defaultValue: 'Credit',
+  },
+  closing_day: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    validate: {
+      min: 1,
+      max: 31,
+    },
+  },
+  due_day: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    validate: {
+      min: 1,
+      max: 31,
+    },
+  },
   user_id: {
     type: DataTypes.UUID,
     allowNull: false,

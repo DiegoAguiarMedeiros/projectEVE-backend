@@ -26,7 +26,10 @@ export class UpdateController extends BaseController {
                 installmentsTotal: req.body.installmentsTotal,
                 installmentsPaid: req.body.installmentsPaid,
                 paymentDay: req.body.paymentDay,
-                status: req.body.status
+                status: req.body.status,
+                debtType: req.body.debtType,
+                creditCardId: req.body.creditCardId,
+                startDate: req.body.startDate,
             }
         }
 

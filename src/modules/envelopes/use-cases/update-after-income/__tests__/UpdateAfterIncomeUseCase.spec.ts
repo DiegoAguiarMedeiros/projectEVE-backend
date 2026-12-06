@@ -90,6 +90,20 @@ describe('UpdateAfterIncomeUseCase', () => {
       expect(envelopeRepo.update).toHaveBeenCalled();
     });
 
+    it('deve manter a percentagem exata sem arredondamento para gerar o valor exato da dívida', async () => {
+      const debtEnv = makeDebtEnvelope();
+      envelopeRepo.getByName.mockResolvedValue(debtEnv);
+      debtRepo.getTotal.mockResolvedValue(50);
+      incomeRepo.getTotal.mockResolvedValue(4342.7);
+      envelopeRepo.getAll.mockResolvedValue([debtEnv, makeRegularEnvelope('Alimentação', 30)]);
+      envelopeRepo.update.mockResolvedValue(true);
+
+      const result = await useCase.execute({ incomeId: 'income-uuid', userId: 'user-uuid' });
+      expect(result.isRight()).toBe(true);
+      expect(debtEnv.percentage.value).toBeCloseTo((50 / 4342.7) * 100, 10);
+      expect(Math.round(4342.7 * debtEnv.percentage.value) / 100).toBe(50);
+    });
+
     it('deve redistribuir percentagens de outros envelopes quando soma ultrapassa 100', async () => {
       const debtEnv = makeDebtEnvelope();
       const alimentacao = makeRegularEnvelope('Alimentação', 60);

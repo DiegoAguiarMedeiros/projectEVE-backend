@@ -2,7 +2,7 @@ import { AppError } from "../../../../shared/core/AppError";
 import { Either, left, Result, right } from "../../../../shared/core/Result";
 import { UseCase } from "../../../../shared/core/UseCase";
 import { Interface as IEnvelopeRepo } from "../../../envelopes/repos/Interface";
-import { TransactionEntryProps, TransactionsStatus, aggregateEntries, parseDateOnly } from "../../domain";
+import { PaymentMethod, TransactionEntryProps, TransactionsStatus, aggregateEntries, parseDateOnly, isCardPaymentMethod } from "../../domain";
 import { Interface as ITransactionsRepo } from "../../repos/Interface";
 import { EntriesErrors } from "./EntriesErrors";
 
@@ -13,6 +13,8 @@ export interface AddEntryDTO {
   date: Date | string;
   note?: string;
   status?: TransactionsStatus;
+  paymentMethod?: PaymentMethod;
+  creditCardId?: string;
 }
 
 export type AddEntryResponse = Either<
@@ -45,6 +47,19 @@ export class AddEntryUseCase implements UseCase<AddEntryDTO, Promise<AddEntryRes
         return left(new EntriesErrors.TransactionNotFound(request.transactionId));
       }
 
+      const envelope =
+        typeof this.envelopeRepo.getById === "function"
+          ? await this.envelopeRepo.getById(transaction.envelopeId.value, request.userId)
+          : null;
+      const envelopeName = envelope?.name?.value;
+      if (envelopeName === "debts" || envelopeName === "goals") {
+        return left(
+          new EntriesErrors.InvalidEntry(
+            "Transaction entries are not supported for debts or goals envelopes."
+          )
+        );
+      }
+
       const entryStatus: TransactionsStatus = request.status ?? "transaction.status.pending";
       const entryDate = parseDateOnly(request.date);
 
@@ -67,14 +82,23 @@ export class AddEntryUseCase implements UseCase<AddEntryDTO, Promise<AddEntryRes
           amount: Number(transaction.amount.value),
           date: transaction.date,
           status: transaction.status,
+          paymentMethod: transaction.paymentMethod,
+          creditCardId: transaction.creditCardId?.value,
         });
       }
+
+      const entryPaymentMethod = request.paymentMethod ?? transaction.paymentMethod;
+      const entryCreditCardId = isCardPaymentMethod(entryPaymentMethod)
+        ? (request.creditCardId ?? (request.paymentMethod ? undefined : transaction.creditCardId?.value))
+        : undefined;
 
       const created = await this.repo.createEntry!(transaction.id.toString(), {
         amount,
         date: entryDate,
         note: request.note?.trim() || undefined,
         status: entryStatus,
+        paymentMethod: entryPaymentMethod,
+        creditCardId: entryCreditCardId,
       });
 
       const allEntries = await this.repo.getEntriesByTransactionId!(transaction.id.toString());
@@ -83,7 +107,9 @@ export class AddEntryUseCase implements UseCase<AddEntryDTO, Promise<AddEntryRes
         transaction.id.toString(),
         agg.totalAmount,
         agg.latestDate,
-        agg.status
+        agg.status,
+        agg.paymentMethod ?? null,
+        agg.creditCardId ?? null
       );
 
       if (entryStatus === "transaction.status.completed") {

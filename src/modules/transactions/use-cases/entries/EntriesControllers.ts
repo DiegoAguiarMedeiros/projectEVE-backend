@@ -24,6 +24,8 @@ export class AddEntryController extends BaseController {
         date: req.body.date,
         note: req.body.note ? TextUtils.sanitize(req.body.note) : undefined,
         status: req.body.status,
+        paymentMethod: req.body.paymentMethod,
+        creditCardId: req.body.creditCardId,
       });
 
       if (result.isLeft()) {
@@ -65,6 +67,8 @@ export class UpdateEntryController extends BaseController {
         date: req.body.date,
         note: req.body.note !== undefined ? TextUtils.sanitize(req.body.note) : undefined,
         status: req.body.status,
+        paymentMethod: req.body.paymentMethod,
+        creditCardId: req.body.creditCardId,
       });
 
       if (result.isLeft()) {

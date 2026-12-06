@@ -76,14 +76,19 @@ export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>
 
             if (data.fieldUpdate.paymentMethod) {
                 fixedExpense.updatePaymentMethod(data.fieldUpdate.paymentMethod);
-                if (data.fieldUpdate.paymentMethod !== 'envelope.transaction.payment_method.CreditCard') {
+                if (
+                    data.fieldUpdate.paymentMethod !== 'envelope.transaction.payment_method.CreditCard' &&
+                    data.fieldUpdate.paymentMethod !== 'envelope.transaction.payment_method.DebitCard'
+                ) {
                     fixedExpense.updateCreditCardId(undefined);
                 }
             }
 
             if (data.fieldUpdate.creditCardId !== undefined) {
-                const isCreditCard = fixedExpense.paymentMethod === 'envelope.transaction.payment_method.CreditCard';
-                const creditCardId = isCreditCard && data.fieldUpdate.creditCardId
+                const isCard =
+                    fixedExpense.paymentMethod === 'envelope.transaction.payment_method.CreditCard' ||
+                    fixedExpense.paymentMethod === 'envelope.transaction.payment_method.DebitCard';
+                const creditCardId = isCard && data.fieldUpdate.creditCardId
                     ? Id.create(new UniqueEntityID(data.fieldUpdate.creditCardId)).getValue()
                     : undefined;
                 fixedExpense.updateCreditCardId(creditCardId);

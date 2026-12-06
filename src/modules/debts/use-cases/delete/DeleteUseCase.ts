@@ -31,7 +31,7 @@ export class DeleteUseCase implements UseCase<DeleteDTO, Promise<DeleteResponse>
             debt.delete()
             await this.repo.delete(request.id);
 
-            this.domainEvents.dispatchEventsForAggregate(debt.id);
+            await this.domainEvents.dispatchEventsForAggregate(debt.id);
 
             return right(Result.ok<void>()) as DeleteResponse;
 

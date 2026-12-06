@@ -18,6 +18,9 @@ export class DebtMap implements Mapper<Debt> {
       paymentDay: debt.paymentDay.value,
       envelopeId: debt.envelopeId.value,
       status: debt.status,
+      debtType: debt.debtType,
+      creditCardId: debt.creditCardId?.value ?? null,
+      startDate: debt.startDate,
     };
   }
 
@@ -40,6 +43,15 @@ export class DebtMap implements Mapper<Debt> {
     const EnvelopeIdOrError = Id.create(new UniqueEntityID(raw.envelope_id));
     EnvelopeIdOrError.isFailure ? console.error(EnvelopeIdOrError.getErrorValue()) : '';
 
+    const CreditCardIdOrError = raw.credit_card_id
+      ? Id.create(new UniqueEntityID(raw.credit_card_id))
+      : null;
+
+    const parsedStartDate = raw.start_date
+      ? (typeof raw.start_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.start_date)
+          ? new Date(`${raw.start_date}T12:00:00`)
+          : new Date(raw.start_date))
+      : null;
 
     const debtOrError = Debt.create(
       {
@@ -50,6 +62,9 @@ export class DebtMap implements Mapper<Debt> {
         paymentDay: PaymentDayOrError.getValue(),
         envelopeId: EnvelopeIdOrError.getValue(),
         status: raw.status,
+        debtType: raw.debt_type ?? 'Other',
+        creditCardId: CreditCardIdOrError ? CreditCardIdOrError.getValue() : null,
+        startDate: parsedStartDate,
       }, new UniqueEntityID(raw.id));
 
     debtOrError.isFailure ? console.error(debtOrError.getErrorValue()) : '';
@@ -67,6 +82,9 @@ export class DebtMap implements Mapper<Debt> {
       payment_day: debt.paymentDay.value,
       envelope_id: debt.envelopeId.value,
       status: debt.status,
+      debt_type: debt.debtType,
+      credit_card_id: debt.creditCardId?.value ?? null,
+      start_date: debt.startDate ?? null,
     };
   }
 }

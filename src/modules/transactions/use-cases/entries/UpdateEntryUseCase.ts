@@ -2,7 +2,7 @@ import { AppError } from "../../../../shared/core/AppError";
 import { Either, left, Result, right } from "../../../../shared/core/Result";
 import { UseCase } from "../../../../shared/core/UseCase";
 import { Interface as IEnvelopeRepo } from "../../../envelopes/repos/Interface";
-import { TransactionsStatus, aggregateEntries, parseDateOnly } from "../../domain";
+import { PaymentMethod, TransactionsStatus, aggregateEntries, parseDateOnly, isCardPaymentMethod } from "../../domain";
 import { Interface as ITransactionsRepo } from "../../repos/Interface";
 import { EntriesErrors } from "./EntriesErrors";
 
@@ -14,6 +14,8 @@ export interface UpdateEntryDTO {
   date?: Date | string;
   note?: string;
   status?: TransactionsStatus;
+  paymentMethod?: PaymentMethod;
+  creditCardId?: string | null;
 }
 
 export type UpdateEntryResponse = Either<
@@ -51,6 +53,11 @@ export class UpdateEntryUseCase implements UseCase<UpdateEntryDTO, Promise<Updat
       const newDate = request.date !== undefined ? parseDateOnly(request.date) : existing.date;
       const newStatus = request.status ?? existing.status;
       const newNote = request.note !== undefined ? (request.note.trim() || undefined) : existing.note;
+      const newPaymentMethod =
+        request.paymentMethod !== undefined ? request.paymentMethod : existing.paymentMethod;
+      const newCreditCardId = isCardPaymentMethod(newPaymentMethod)
+        ? (request.creditCardId !== undefined ? (request.creditCardId || undefined) : existing.creditCardId)
+        : undefined;
 
       const oldCompleted = existing.status === "transaction.status.completed" ? Number(existing.amount) : 0;
       const newCompleted = newStatus === "transaction.status.completed" ? newAmount : 0;
@@ -73,6 +80,8 @@ export class UpdateEntryUseCase implements UseCase<UpdateEntryDTO, Promise<Updat
         date: newDate,
         note: newNote,
         status: newStatus,
+        paymentMethod: newPaymentMethod,
+        creditCardId: newCreditCardId,
       });
 
       const allEntries = await this.repo.getEntriesByTransactionId!(transaction.id.toString());
@@ -81,7 +90,9 @@ export class UpdateEntryUseCase implements UseCase<UpdateEntryDTO, Promise<Updat
         transaction.id.toString(),
         agg.totalAmount,
         agg.latestDate,
-        agg.status
+        agg.status,
+        agg.paymentMethod ?? null,
+        agg.creditCardId ?? null
       );
 
       if (completedDelta !== 0) {

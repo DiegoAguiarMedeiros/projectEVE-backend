@@ -21,7 +21,7 @@ export interface TransactionsProps {
   referenceYear?: number;
   referenceMonth?: number;
   type: TransactionsType;
-  paymentMethod: PaymentMethod;
+  paymentMethod?: PaymentMethod;
   status: TransactionsStatus;
   envelopeId: Id;
   creditCardId?: Id;
@@ -83,10 +83,10 @@ export class Transactions extends AggregateRoot<TransactionsProps> {
   public updateReferenceMonth(referenceMonth: number): void {
     this.props.referenceMonth = referenceMonth;
   }
-  get paymentMethod(): PaymentMethod {
+  get paymentMethod(): PaymentMethod | undefined {
     return this.props.paymentMethod;
   }
-  public updatePaymentMethod(paymentMethod: PaymentMethod): void {
+  public updatePaymentMethod(paymentMethod: PaymentMethod | undefined): void {
     this.props.paymentMethod = paymentMethod;
   }
   get type(): TransactionsType {

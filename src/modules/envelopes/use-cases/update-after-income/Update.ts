@@ -43,7 +43,7 @@ export class Update implements UseCase<UpdateDTO, Promise<Response>> {
       const totalIncome = await this.incomeRepo.getTotal(userId);
 
       const debtPercentagem = totalDebt > 0 && totalIncome > 0
-        ? Math.round((totalDebt / totalIncome) * 10000) / 100
+        ? Math.min(100, (totalDebt / totalIncome) * 100)
         : 0;
 
       const percentageOrError = Percentage.create({ percentage: debtPercentagem });
@@ -62,12 +62,14 @@ export class Update implements UseCase<UpdateDTO, Promise<Response>> {
           for (const env of sorted) {
             if (excess <= 0) break;
             const reduction = Math.min(env.percentage.value, excess);
-            const newPct = Percentage.create({ percentage: env.percentage.value - reduction });
+            const newPct = Percentage.create({
+              percentage: Math.max(0, env.percentage.value - reduction),
+            });
             if (newPct.isSuccess) {
               env.updatePercentage(newPct.getValue());
               await this.envelopeRepo.update(env.id.toString(), env);
             }
-            excess -= reduction;
+            excess = Math.max(0, excess - reduction);
           }
         }
 
