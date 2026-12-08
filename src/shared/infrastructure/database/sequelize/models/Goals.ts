@@ -38,7 +38,7 @@ Goals.init({
         allowNull: false
     },
     percentage: {
-        type: DataTypes.FLOAT,
+        type: DataTypes.DECIMAL(16, 12),
         allowNull: true,
         validate: {
             min: 0,

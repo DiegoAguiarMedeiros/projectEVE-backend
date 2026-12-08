@@ -65,6 +65,62 @@ describe('TransactionsMap', () => {
       expect(dto.creditCardId).toBeUndefined();
       expect(dto.debtId).toBeUndefined();
     });
+
+    it('não deve marcar compra no cartão de crédito como atrasada antes do vencimento da fatura', () => {
+      const today = new Date();
+      const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+      const nextMonthDueDay = Math.min(28, Math.max(1, today.getDate()));
+      // closing_day > due_day força o vencimento para o mês seguinte ao fechamento
+      const closingDay = nextMonthDueDay === 28 ? 29 : 28;
+      const dueDay = nextMonthDueDay === 28 ? 10 : nextMonthDueDay;
+
+      const tx = TransactionsMap.toDomain({
+        ...rawDb,
+        date: yesterday.toISOString(),
+        status: 'transaction.status.pending',
+        payment_method: 'envelope.transaction.payment_method.CreditCard',
+        credit_card_id: 'cc-uuid',
+        credit_card_name: 'Itaú',
+        credit_card_due_day: dueDay,
+        credit_card_closing_day: closingDay,
+        Entries: [
+          {
+            id: 'entry-1',
+            transaction_id: 'tx-uuid',
+            amount: 11.9,
+            date: yesterday.toISOString(),
+            status: 'transaction.status.pending',
+            payment_method: 'envelope.transaction.payment_method.CreditCard',
+            credit_card_id: 'cc-uuid',
+            CreditCard: {
+              name: 'Itaú',
+              due_day: dueDay,
+              closing_day: closingDay,
+            },
+          },
+        ],
+      });
+
+      const dto = TransactionsMap.toDTO(tx);
+      expect(dto.entries?.[0].status).toBe('transaction.status.pending');
+      expect(dto.status).toBe('transaction.status.pending');
+    });
+
+    it('deve marcar compra no cartão de crédito como atrasada quando já passou da data de vencimento da fatura', () => {
+      const tx = TransactionsMap.toDomain({
+        ...rawDb,
+        date: '2020-01-05',
+        status: 'transaction.status.pending',
+        payment_method: 'envelope.transaction.payment_method.CreditCard',
+        credit_card_id: 'cc-uuid',
+        credit_card_name: 'Itaú',
+        credit_card_due_day: 10,
+        credit_card_closing_day: 25,
+      });
+
+      const dto = TransactionsMap.toDTO(tx);
+      expect(dto.status).toBe('transaction.status.overdue');
+    });
   });
 
   describe('toPersistence()', () => {

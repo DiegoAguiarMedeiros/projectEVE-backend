@@ -13,6 +13,7 @@ import { Interface as IFixedExpensesRepo } from "../../../fixed-expenses/repos/I
 import { Interface as IGoalsRepo } from "../../../goals/repos/Interface";
 import { Interface as ITransactionsRepo } from "../../repos/Interface";
 import { Envelopes } from "../../../envelopes/domain/Envelopes";
+import { Money } from "../../../../shared/domain/Money";
 import pLimit from 'p-limit';
 import { DeleteAll } from "../delete-all-by-processed-incomes-id/DeleteAll";
 
@@ -107,6 +108,17 @@ export class Create implements UseCase<CreateDTO, Promise<Response>> {
 
         if (!processedIncomes.isReprocessed && processedIncomes.shouldAddFixedExpenses && fixedExpenses) {
           for (const fixedExpense of fixedExpenses) {
+            const alreadyExists = this.transactionsRepo.existsByEnvelopeDescriptionAndMonth
+              ? await this.transactionsRepo.existsByEnvelopeDescriptionAndMonth(
+                  fixedExpense.envelopeId.value,
+                  fixedExpense.description.value,
+                  processedIncomes.year.value,
+                  processedIncomes.month.value
+                )
+              : false;
+            if (alreadyExists) {
+              continue;
+            }
             const validDay = clampDay(processedIncomes.year.value, processedIncomes.month.value, fixedExpense.paymentDay.value);
             await this.createUseCase.execute({
               processedIncomesId: processedIncomesId,
@@ -152,10 +164,9 @@ export class Create implements UseCase<CreateDTO, Promise<Response>> {
             year,
             month
           );
-          const monthlyDebtTotal =
-            Math.round(
-              monthlyDebtTxs.reduce((sum, tx) => sum + Number(tx.amount.value), 0) * 100
-            ) / 100;
+          const monthlyDebtTotal = Money.sum(
+            monthlyDebtTxs.map((tx) => tx.amount.value)
+          );
 
           const alreadyCredited = this.transactionsRepo.getMonthlyProcessedCreditsByEnvelope
             ? await this.transactionsRepo.getMonthlyProcessedCreditsByEnvelope(
@@ -167,55 +178,26 @@ export class Create implements UseCase<CreateDTO, Promise<Response>> {
 
           const remainingDebtNeeded = Math.max(
             0,
-            Math.round((monthlyDebtTotal - alreadyCredited) * 100) / 100
+            Money.subtract(monthlyDebtTotal, alreadyCredited)
           );
-          debtAmountForMonth = Math.min(totalIncome, remainingDebtNeeded);
+          debtAmountForMonth = Money.round(Math.min(totalIncome, remainingDebtNeeded));
         }
 
         const otherEnvelopes = envelopes.filter((e) => e.name.value !== 'debts');
-        const otherPercentageSum = otherEnvelopes.reduce(
-          (sum, e) => sum + e.percentage.value,
-          0
-        );
         const remainingIncome = Math.max(
           0,
-          Math.round((totalIncome - debtAmountForMonth) * 100) / 100
+          Money.subtract(totalIncome, debtAmountForMonth)
         );
 
         // Distribui remainingIncome em centavos usando o método do maior resto
         // para garantir que a soma das parcelas seja exatamente igual à renda restante.
-        const allocatedAmounts = new Map<string, number>();
-        if (otherPercentageSum > 0 && remainingIncome > 0) {
-          const remainingCents = Math.round(remainingIncome * 100);
-          const shares = otherEnvelopes
-            .filter((e) => e.percentage.value > 0)
-            .map((e, idx) => {
-              const exactCents = remainingCents * (e.percentage.value / otherPercentageSum);
-              const baseCents = Math.floor(exactCents);
-              return {
-                id: e.id.toString(),
-                baseCents,
-                remainder: exactCents - baseCents,
-                idx,
-              };
-            });
-
-          const allocatedBaseCents = shares.reduce((sum, s) => sum + s.baseCents, 0);
-          let leftoverCents = remainingCents - allocatedBaseCents;
-
-          const byRemainder = [...shares].sort(
-            (a, b) => b.remainder - a.remainder || a.idx - b.idx
-          );
-          for (const share of byRemainder) {
-            if (leftoverCents <= 0) break;
-            share.baseCents += 1;
-            leftoverCents -= 1;
-          }
-
-          for (const share of shares) {
-            allocatedAmounts.set(share.id, share.baseCents / 100);
-          }
-        }
+        const allocatedAmounts = Money.distributeByPercentages(
+          remainingIncome,
+          otherEnvelopes.map((e) => ({
+            id: e.id.toString(),
+            percentage: e.percentage.value,
+          }))
+        );
 
         envelopes.forEach(envelope => {
           const isDebts = envelope.name.value === 'debts';
@@ -248,11 +230,22 @@ export class Create implements UseCase<CreateDTO, Promise<Response>> {
             goals.forEach(goal => {
               goalPromises.push(
                 limit(async () => {
+                  const goalAlreadyExists = this.transactionsRepo.existsByEnvelopeDescriptionAndMonth
+                    ? await this.transactionsRepo.existsByEnvelopeDescriptionAndMonth(
+                        goal.envelopeId.value,
+                        goal.description.value,
+                        year,
+                        month
+                      )
+                    : false;
+                  if (goalAlreadyExists) {
+                    return;
+                  }
                   return await this.createUseCase.execute({
                     processedIncomesId: processedIncomesId,
                     envelopeId: goal.envelopeId.value,
                     description: goal.description.value,
-                    amount: Math.round(envelopeAmount * goal.percentage.value) / 100,
+                    amount: Money.percentageOf(envelopeAmount, goal.percentage.value),
                     date: incomeDate,
                     referenceYear: year,
                     referenceMonth: month,
@@ -273,6 +266,17 @@ export class Create implements UseCase<CreateDTO, Promise<Response>> {
 
         if (!processedIncomes.isReprocessed && processedIncomes.shouldAddFixedExpenses && fixedExpenses) {
           for (const fixedExpense of fixedExpenses) {
+            const alreadyExists = this.transactionsRepo.existsByEnvelopeDescriptionAndMonth
+              ? await this.transactionsRepo.existsByEnvelopeDescriptionAndMonth(
+                  fixedExpense.envelopeId.value,
+                  fixedExpense.description.value,
+                  processedIncomes.year.value,
+                  processedIncomes.month.value
+                )
+              : false;
+            if (alreadyExists) {
+              continue;
+            }
             const validDay = clampDay(processedIncomes.year.value, processedIncomes.month.value, fixedExpense.paymentDay.value);
             await this.createUseCase.execute({
               processedIncomesId: processedIncomesId,

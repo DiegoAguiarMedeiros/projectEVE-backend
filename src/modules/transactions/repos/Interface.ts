@@ -26,6 +26,8 @@ export interface Interface extends ICRUD<Transactions> {
     deleteOrphanedByUserAndMonth(userId: string, year: number, month: number): Promise<void>;
     deleteNonDebtByUserAndMonth(userId: string, year: number, month: number): Promise<void>;
     existsByDescriptionAndMonth(userId: string, description: string, year: number, month: number): Promise<boolean>;
+    existsByEnvelopeDescriptionAndMonth?(envelopeId: string, description: string, year: number, month: number): Promise<boolean>;
+    detachProcessedIncomes?(processedIncomesId: string): Promise<void>;
     getTotalPendingDebitsByEnvelope(envelopeId: string, year: number, month: number): Promise<number>;
     createEntry?(transactionId: string, entry: Omit<TransactionEntryProps, 'id' | 'transactionId'>): Promise<TransactionEntryProps>;
     updateEntry?(entryId: string, entry: Partial<Omit<TransactionEntryProps, 'id' | 'transactionId'>>): Promise<boolean>;

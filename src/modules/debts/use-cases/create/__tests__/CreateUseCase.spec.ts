@@ -27,7 +27,7 @@ const makeRequest = (overrides = {}) => ({
   amount: 800,
   installmentsTotal: 48,
   installmentsPaid: 6,
-  paymentDay: 10,
+  startDate: '2026-05-15',
   status: 'debt.status.pending' as const,
   ...overrides,
 });
@@ -64,9 +64,9 @@ describe('CreateDebtUseCase', () => {
       expect(debtRepo.create).not.toHaveBeenCalled();
     });
 
-    it('deve retornar falha quando paymentDay é inválido (0)', async () => {
+    it('deve retornar falha quando startDate é inválida', async () => {
       envelopeRepo.getById.mockResolvedValue({ id: 'env-uuid' });
-      const result = await useCase.execute(makeRequest({ paymentDay: 0 }));
+      const result = await useCase.execute(makeRequest({ startDate: 'invalid-date' }));
       expect(result.isLeft()).toBe(true);
       expect(debtRepo.create).not.toHaveBeenCalled();
     });
@@ -89,17 +89,34 @@ describe('CreateDebtUseCase', () => {
       expect(debtRepo.create).toHaveBeenCalledTimes(1);
     });
 
-    it('deve criar debt com os valores corretos', async () => {
+    it('deve criar debt com os valores corretos e paymentDay derivado de startDate', async () => {
       envelopeRepo.getById.mockResolvedValue({ id: 'env-uuid' });
       debtRepo.create.mockResolvedValue(undefined);
-      await useCase.execute(makeRequest());
+      await useCase.execute(makeRequest({ startDate: '2026-05-15' }));
       const [debt] = debtRepo.create.mock.calls[0];
       expect(debt.description.value).toBe('Financiamento carro');
       expect(debt.amount.value).toBe(800);
       expect(debt.installmentsTotal.value).toBe(48);
       expect(debt.installmentsPaid.value).toBe(6);
-      expect(debt.paymentDay.value).toBe(10);
+      expect(debt.paymentDay.value).toBe(15);
       expect(debt.status).toBe('debt.status.pending');
+    });
+
+    it('deve ignorar paymentDay informado na criação e usar o dia da data da compra', async () => {
+      envelopeRepo.getById.mockResolvedValue({ id: 'env-uuid' });
+      debtRepo.create.mockResolvedValue(undefined);
+      await useCase.execute(makeRequest({ startDate: '2026-08-22', paymentDay: 5 }));
+      const [debt] = debtRepo.create.mock.calls[0];
+      expect(debt.paymentDay.value).toBe(22);
+    });
+
+    it('deve usar o dia atual quando startDate não é informado', async () => {
+      envelopeRepo.getById.mockResolvedValue({ id: 'env-uuid' });
+      debtRepo.create.mockResolvedValue(undefined);
+      const todayDay = new Date().getDate();
+      await useCase.execute(makeRequest({ startDate: undefined }));
+      const [debt] = debtRepo.create.mock.calls[0];
+      expect(debt.paymentDay.value).toBe(todayDay);
     });
   });
 });

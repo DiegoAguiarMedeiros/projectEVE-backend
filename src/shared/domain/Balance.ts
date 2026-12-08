@@ -1,5 +1,6 @@
 import { Guard } from "../core/Guard";
 import { Result } from "../core/Result";
+import { Money } from "./Money";
 import { ValueObject } from "./ValueObject";
 
 
@@ -15,8 +16,12 @@ export class Balance extends ValueObject<BalanceProps> {
     return this.props.balance;
   }
 
+  get cents(): number {
+    return Money.toCents(this.props.balance);
+  }
+
   private constructor(props: BalanceProps) {
-    super({ balance: Number(props.balance) });
+    super({ balance: Money.round(props.balance) });
   }
 
   public static create(props: BalanceProps): Result<Balance> {
@@ -27,14 +32,16 @@ export class Balance extends ValueObject<BalanceProps> {
 
     const numericBalance = Number(props.balance);
 
-    if (isNaN(numericBalance)) {
+    if (isNaN(numericBalance) || !Number.isFinite(numericBalance)) {
       return Result.fail<Balance>('Balance must be a valid number');
     }
 
-    if (!props.allowNegative && numericBalance < 0) {
+    const normalized = Money.round(numericBalance);
+
+    if (!props.allowNegative && normalized < 0) {
       return Result.fail<Balance>('Balance cannot be negative');
     }
 
-    return Result.ok<Balance>(new Balance(props));
+    return Result.ok<Balance>(new Balance({ ...props, balance: normalized }));
   }
 }

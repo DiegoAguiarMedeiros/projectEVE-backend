@@ -25,7 +25,6 @@ export class CreateController extends BaseController {
       amount: req.body.amount,
       installmentsTotal: req.body.installmentsTotal,
       installmentsPaid: req.body.installmentsPaid,
-      paymentDay: req.body.paymentDay,
       status: req.body.status,
       debtType: req.body.debtType,
       creditCardId: req.body.creditCardId,

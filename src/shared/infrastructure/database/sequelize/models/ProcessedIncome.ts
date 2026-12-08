@@ -37,7 +37,7 @@ ProcessedIncome.init({
         allowNull: false,
     },
     total_income_processed: {
-        type: DataTypes.FLOAT,
+        type: DataTypes.DECIMAL(12, 2),
         allowNull: false,
     },
     processed_at: {

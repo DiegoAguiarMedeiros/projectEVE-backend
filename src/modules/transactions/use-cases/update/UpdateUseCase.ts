@@ -2,6 +2,7 @@ import { PaymentMethod, TransactionEntryProps, TransactionsStatus, aggregateEntr
 import { Interface as ITransactionsRepo } from "../../repos/Interface";
 import { Interface as IEnvelopeRepo } from "../../../envelopes/repos/Interface";
 import { Balance } from "../../../../shared/domain/Balance";
+import { Money } from "../../../../shared/domain/Money";
 import { left, Result, right } from "../../../../shared/core/Result";
 import { UseCase } from "../../../../shared/core/UseCase";
 import { Description } from "../../../../shared/domain/Description";
@@ -85,13 +86,13 @@ export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>
                     ? aggregateEntries(existingEntries).completedAmount
                     : (transaction.status === 'transaction.status.completed' ? Number(transaction.amount.value) : 0);
 
-                const completedDelta = Math.round((newAgg.completedAmount - oldCompletedAmount) * 100) / 100;
+                const completedDelta = Money.subtract(newAgg.completedAmount, oldCompletedAmount);
 
-                if (transaction.type === 'Debit' && completedDelta > 0) {
+                if (transaction.type === 'Debit' && Money.toCents(completedDelta) > 0) {
                     const currentBalance = await this.envelopeRepo.getAmount(transaction.envelopeId.value, referenceYear, referenceMonth);
-                    const available = currentBalance !== null ? Number(currentBalance) : 0;
+                    const available = currentBalance !== null ? Money.round(currentBalance) : 0;
 
-                    if (completedDelta > available) {
+                    if (Money.compare(completedDelta, available) > 0) {
                         return left(new UpdateErrors.ExceedsEnvelopeBudget()) as UpdateResponse;
                     }
                 }
@@ -157,14 +158,14 @@ export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>
             if (transaction.type === 'Debit' && status === 'transaction.status.completed') {
                 const wasCompleted = oldStatus === 'transaction.status.completed';
                 const additionalDeduction = wasCompleted
-                    ? Number(amount.value) - Number(oldAmount.value)
-                    : Number(amount.value);
+                    ? Money.subtract(amount.value, oldAmount.value)
+                    : amount.value;
 
-                if (additionalDeduction > 0) {
+                if (Money.toCents(additionalDeduction) > 0) {
                     const currentBalance = await this.envelopeRepo.getAmount(transaction.envelopeId.value, referenceYear, referenceMonth);
-                    const available = currentBalance !== null ? Number(currentBalance) : 0;
+                    const available = currentBalance !== null ? Money.round(currentBalance) : 0;
 
-                    if (additionalDeduction > available) {
+                    if (Money.compare(additionalDeduction, available) > 0) {
                         return left(new UpdateErrors.ExceedsEnvelopeBudget()) as UpdateResponse;
                     }
                 }

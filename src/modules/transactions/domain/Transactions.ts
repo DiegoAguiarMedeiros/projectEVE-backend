@@ -26,6 +26,8 @@ export interface TransactionsProps {
   envelopeId: Id;
   creditCardId?: Id;
   creditCardName?: string;
+  creditCardDueDay?: number | null;
+  creditCardClosingDay?: number | null;
   processedIncomesId?: Id;
   debtId?: Id;
   isTranslatable?: boolean;
@@ -43,6 +45,12 @@ export class Transactions extends AggregateRoot<TransactionsProps> {
   }
   get creditCardName(): string | undefined {
     return this.props.creditCardName;
+  }
+  get creditCardDueDay(): number | null | undefined {
+    return this.props.creditCardDueDay;
+  }
+  get creditCardClosingDay(): number | null | undefined {
+    return this.props.creditCardClosingDay;
   }
   public updateCreditCardId(creditCardId: Id | undefined): void {
     this.props.creditCardId = creditCardId;

@@ -30,7 +30,7 @@ export class Repository implements Interface {
             {
                 model: this.models.CreditCards,
                 as: 'CreditCard',
-                attributes: ['name'],
+                attributes: ['name', 'due_day', 'closing_day'],
                 required: false,
             },
         ];
@@ -47,6 +47,8 @@ export class Repository implements Interface {
             paymentMethod: plain.payment_method ?? undefined,
             creditCardId: plain.credit_card_id ?? undefined,
             creditCardName: plain.CreditCard?.name ?? undefined,
+            creditCardDueDay: plain.CreditCard?.due_day ?? null,
+            creditCardClosingDay: plain.CreditCard?.closing_day ?? null,
         };
     }
 
@@ -209,7 +211,7 @@ export class Repository implements Interface {
                 {
                     model: this.models.CreditCards,
                     as: 'CreditCard',
-                    attributes: ['name'],
+                    attributes: ['name', 'due_day', 'closing_day'],
                     required: false,
                 },
                 ...this.getEntriesInclude(),
@@ -218,7 +220,12 @@ export class Repository implements Interface {
 
         return data.map((e: any) => {
             const raw = e.get({ plain: true });
-            return Mapper.toDomain({ ...raw, credit_card_name: raw.CreditCard?.name ?? null });
+            return Mapper.toDomain({
+                ...raw,
+                credit_card_name: raw.CreditCard?.name ?? null,
+                credit_card_due_day: raw.CreditCard?.due_day ?? null,
+                credit_card_closing_day: raw.CreditCard?.closing_day ?? null,
+            });
         });
     }
 
@@ -611,14 +618,19 @@ export class Repository implements Interface {
                 {
                     model: this.models.CreditCards,
                     as: 'CreditCard',
-                    attributes: ['name'],
+                    attributes: ['name', 'due_day', 'closing_day'],
                     required: false,
                 },
             ],
         });
         return data.map((e: any) => {
             const raw = e.get({ plain: true });
-            return Mapper.toDomain({ ...raw, credit_card_name: raw.CreditCard?.name ?? null });
+            return Mapper.toDomain({
+                ...raw,
+                credit_card_name: raw.CreditCard?.name ?? null,
+                credit_card_due_day: raw.CreditCard?.due_day ?? null,
+                credit_card_closing_day: raw.CreditCard?.closing_day ?? null,
+            });
         });
     }
 
@@ -670,6 +682,36 @@ export class Repository implements Interface {
         });
 
         return count > 0;
+    }
+
+    async existsByEnvelopeDescriptionAndMonth(
+        envelopeId: string,
+        description: string,
+        year: number,
+        month: number
+    ): Promise<boolean> {
+        const count = await this.model.count({
+            where: {
+                envelope_id: envelopeId,
+                description,
+                type: "Debit",
+                reference_year: year,
+                reference_month: month,
+            },
+        });
+
+        return count > 0;
+    }
+
+    async detachProcessedIncomes(processedIncomesId: string): Promise<void> {
+        await this.model.update(
+            {
+                processed_incomes_id: null,
+            },
+            {
+                where: { processed_incomes_id: processedIncomesId },
+            },
+        );
     }
 
     async getTotalPendingDebitsByEnvelope(envelopeId: string, year: number, month: number): Promise<number> {

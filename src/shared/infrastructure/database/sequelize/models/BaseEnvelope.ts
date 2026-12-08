@@ -27,7 +27,7 @@ BaseEnvelope.init({
     }
   },
   percentage: {
-    type: DataTypes.FLOAT,
+    type: DataTypes.DECIMAL(16, 12),
     allowNull: false,
     defaultValue: 0,
     validate: { min: 0, max: 100 }

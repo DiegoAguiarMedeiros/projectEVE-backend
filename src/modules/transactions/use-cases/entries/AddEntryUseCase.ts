@@ -1,4 +1,5 @@
 import { AppError } from "../../../../shared/core/AppError";
+import { Money } from "../../../../shared/domain/Money";
 import { Either, left, Result, right } from "../../../../shared/core/Result";
 import { UseCase } from "../../../../shared/core/UseCase";
 import { Interface as IEnvelopeRepo } from "../../../envelopes/repos/Interface";
@@ -33,8 +34,12 @@ export class AddEntryUseCase implements UseCase<AddEntryDTO, Promise<AddEntryRes
 
   async execute(request: AddEntryDTO): Promise<AddEntryResponse> {
     try {
-      const amount = Number(request.amount);
-      if (Number.isNaN(amount) || amount <= 0) {
+      const rawAmount = Number(request.amount);
+      if (Number.isNaN(rawAmount) || !Number.isFinite(rawAmount)) {
+        return left(new EntriesErrors.InvalidEntry("Amount must be greater than zero."));
+      }
+      const amount = Money.round(rawAmount);
+      if (Money.toCents(amount) <= 0) {
         return left(new EntriesErrors.InvalidEntry("Amount must be greater than zero."));
       }
 
@@ -69,8 +74,8 @@ export class AddEntryUseCase implements UseCase<AddEntryDTO, Promise<AddEntryRes
           transaction.referenceYear,
           transaction.referenceMonth
         );
-        const available = currentBalance !== null ? Number(currentBalance) : 0;
-        if (amount > available) {
+        const available = currentBalance !== null ? Money.round(currentBalance) : 0;
+        if (Money.compare(amount, available) > 0) {
           return left(new EntriesErrors.ExceedsEnvelopeBudget());
         }
       }

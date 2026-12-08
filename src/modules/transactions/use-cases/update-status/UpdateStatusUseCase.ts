@@ -1,4 +1,5 @@
 import { TransactionsStatus, aggregateEntries } from "../../domain";
+import { Money } from "../../../../shared/domain/Money";
 import { Interface as ITransactionsRepo } from "../../repos/Interface";
 import { Interface as IEnvelopeRepo } from "../../../envelopes/repos/Interface";
 import { Interface as IDebtRepo } from "../../../debts/repos/Interface";
@@ -42,18 +43,18 @@ export class UpdateStatusUseCase implements UseCase<UpdateStatusDTO, Promise<Upd
             const newCompletedAmount = newStatus === 'transaction.status.completed'
                 ? Number(transaction.amount.value)
                 : 0;
-            const completedDelta = Math.round((newCompletedAmount - oldCompletedAmount) * 100) / 100;
+            const completedDelta = Money.subtract(newCompletedAmount, oldCompletedAmount);
 
             if (
-                completedDelta > 0 &&
+                Money.toCents(completedDelta) > 0 &&
                 transaction.type === 'Debit'
             ) {
                 const year = transaction.referenceYear;
                 const month = transaction.referenceMonth;
                 const currentBalance = await this.envelopeRepo.getAmount(transaction.envelopeId.value, year, month);
-                const available = currentBalance !== null ? Number(currentBalance) : 0;
+                const available = currentBalance !== null ? Money.round(currentBalance) : 0;
 
-                if (completedDelta > available) {
+                if (Money.compare(completedDelta, available) > 0) {
                     return left(new UpdateStatusErrors.ExceedsEnvelopeBudget()) as UpdateStatusResponse;
                 }
             }

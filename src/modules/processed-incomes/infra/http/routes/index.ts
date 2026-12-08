@@ -84,6 +84,38 @@ processedIncomesRouter.post('/process-all',
 
 /**
  * @swagger
+ * /processed-incomes/reprocess:
+ *   post:
+ *     summary: Reprocess a month preserving existing fixed expenses and manual transactions
+ *     tags: [Processed Incomes]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               month:
+ *                 type: number
+ *                 description: Month to reprocess
+ *               year:
+ *                 type: number
+ *                 description: Year to reprocess
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Month reprocessed successfully
+ *       401:
+ *         description: Unauthorized
+ */
+processedIncomesRouter.post('/reprocess',
+  middleware.ensureAuthenticated(),
+  (req, res) => processedIncomesController.reprocessMonth.execute(req, res)
+)
+
+/**
+ * @swagger
  * /processed-incomes/months:
  *   get:
  *     summary: Get all Processed Incomes Month

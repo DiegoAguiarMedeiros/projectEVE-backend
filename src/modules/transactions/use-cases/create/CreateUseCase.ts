@@ -1,5 +1,6 @@
 
 import { Balance } from "../../../../shared/domain/Balance";
+import { Money } from "../../../../shared/domain/Money";
 import { Description } from "../../../../shared/domain/Description";
 import { CreateResponse } from "./CreateResponse";
 import { UseCase } from "../../../../shared/core/UseCase";
@@ -171,11 +172,11 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
 
       const transaction: Transactions = transactionOrError.getValue();
 
-      if (request.type === 'Debit' && finalCompletedAmount > 0) {
+      if (request.type === 'Debit' && Money.toCents(finalCompletedAmount) > 0) {
         const currentBalance = await this.envelopeRepo.getAmount(request.envelopeId, referenceYear, referenceMonth);
-        const available = currentBalance !== null ? Number(currentBalance) : 0;
+        const available = currentBalance !== null ? Money.round(currentBalance) : 0;
 
-        if (finalCompletedAmount > available) {
+        if (Money.compare(finalCompletedAmount, available) > 0) {
           return left(new CreateErrors.ExceedsEnvelopeBudget());
         }
       }

@@ -6,6 +6,7 @@ import { Repository as IEnvelopeRepo } from "../../repos/implementation/Reposito
 import { Repository as ITransactionRepo } from "../../../transactions/repos/implementation/Repository";
 import { Either, Result, left, right } from "../../../../shared/core/Result";
 import { AppError } from "../../../../shared/core/AppError";
+import { Money } from "../../../../shared/domain/Money";
 import { UpdateErrors } from "./UpdateErrors";
 
 type Response = Either<
@@ -41,20 +42,21 @@ export class Update implements UseCase<UpdateDTO, Promise<Response>> {
         const isNowCompleted = transaction.status === 'transaction.status.completed';
         const isDebit = transaction.type === "Debit";
 
-        // Delta: reverse the old effect, then apply the new effect
-        let delta = 0;
+        // Delta in integer cents: reverse the old effect, then apply the new effect
+        let deltaCents = 0;
         if (isDebit) {
-          if (wasCompleted) delta += Number(oldAmount);   // undo old deduction
-          if (isNowCompleted) delta -= Number(newAmount); // apply new deduction
+          if (wasCompleted) deltaCents += Money.toCents(oldAmount);   // undo old deduction
+          if (isNowCompleted) deltaCents -= Money.toCents(newAmount); // apply new deduction
         } else {
-          if (wasCompleted) delta -= Number(oldAmount);   // undo old addition
-          if (isNowCompleted) delta += Number(newAmount); // apply new addition
+          if (wasCompleted) deltaCents -= Money.toCents(oldAmount);   // undo old addition
+          if (isNowCompleted) deltaCents += Money.toCents(newAmount); // apply new addition
         }
 
-        if (delta !== 0) {
+        if (deltaCents !== 0) {
+          const nextAmount = Money.fromCents(Money.toCents(envelopesAmount) + deltaCents);
           await this.updateEnvelopeAmount.execute({
             envelopeId: transaction.envelopeId.value,
-            amount: Number(envelopesAmount) + delta,
+            amount: nextAmount,
             year: transaction.referenceYear,
             month: transaction.referenceMonth,
           });

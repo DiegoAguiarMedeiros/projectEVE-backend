@@ -10,6 +10,7 @@ import { AppError } from "../../../../shared/core/AppError";
 import { UpdateErrors } from "./UpdateErrors";
 import { User } from "../../../users/domain/User";
 import { Percentage } from "../../../../shared/domain/Percentage";
+import { Money } from "../../../../shared/domain/Money";
 
 type Response = Either<
   UpdateErrors.UserDoesntExistError |
@@ -53,23 +54,25 @@ export class Update implements UseCase<UpdateDTO, Promise<Response>> {
 
         const allEnvelopes = await this.envelopeRepo.getAll(userId);
         const otherEnvelopes = allEnvelopes.filter(e => e.name.value !== 'debts');
-        const currentTotal = otherEnvelopes.reduce((sum, e) => sum + e.percentage.value, 0);
+        const currentTotal = Money.sumPercentages(otherEnvelopes.map(e => e.percentage.value));
+        const combinedTotal = Money.addPercentages(currentTotal, debtPct.value);
 
-        if (currentTotal + debtPct.value > 100) {
-          let excess = currentTotal + debtPct.value - 100;
-          const sorted = [...otherEnvelopes].sort((a, b) => b.percentage.value - a.percentage.value);
+        if (Money.toPercentageUnits(combinedTotal) > Money.toPercentageUnits(100)) {
+          let excessUnits = Money.toPercentageUnits(combinedTotal) - Money.toPercentageUnits(100);
+          const sorted = [...otherEnvelopes].sort((a, b) => b.percentage.scaledUnits - a.percentage.scaledUnits);
 
           for (const env of sorted) {
-            if (excess <= 0) break;
-            const reduction = Math.min(env.percentage.value, excess);
+            if (excessUnits <= 0) break;
+            const reductionUnits = Math.min(env.percentage.scaledUnits, excessUnits);
+            const nextUnits = Math.max(0, env.percentage.scaledUnits - reductionUnits);
             const newPct = Percentage.create({
-              percentage: Math.max(0, env.percentage.value - reduction),
+              percentage: Money.fromPercentageUnits(nextUnits),
             });
             if (newPct.isSuccess) {
               env.updatePercentage(newPct.getValue());
               await this.envelopeRepo.update(env.id.toString(), env);
             }
-            excess = Math.max(0, excess - reduction);
+            excessUnits = Math.max(0, excessUnits - reductionUnits);
           }
         }
 

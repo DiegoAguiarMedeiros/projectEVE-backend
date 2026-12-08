@@ -24,8 +24,9 @@ export interface DebtUpdateFieldsDTO extends Omit<
     DebtDTO, 'id' | 'userId' | 'envelopeId'
 > { }
 
-export interface CreateDTO extends DebtWithoutIdAndEnvelopeIdDTO {
+export interface CreateDTO extends Omit<DebtWithoutIdAndEnvelopeIdDTO, 'paymentDay'> {
     userId: string;
+    paymentDay?: number;
 }
 
 export interface DebtIdDTO extends Omit<

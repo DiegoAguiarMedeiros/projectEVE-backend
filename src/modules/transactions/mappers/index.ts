@@ -8,18 +8,68 @@ import { Id } from "../../../shared/domain/Id";
 import { Name } from "../../../shared/domain/Name";
 import { UniqueEntityID } from "../../../shared/domain/UniqueEntityID";
 import { Mapper } from "../../../shared/mappers/Mapper";
-import { Transactions, TransactionsStatus, parseDateOnly } from "../domain";
+import { PaymentMethod, Transactions, TransactionsStatus, parseDateOnly } from "../domain";
 import { MONTHS } from "../../../shared/constants/months";
 
-function isPastPaymentDate(date: Date): boolean {
-  const today = new Date();
-  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const paymentDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  return paymentDate < todayStart;
+export function getEffectiveDueDate(
+  date: Date,
+  paymentMethod?: PaymentMethod,
+  creditCardDueDay?: number | null,
+  creditCardClosingDay?: number | null
+): Date {
+  const purchaseYear = date.getFullYear();
+  const purchaseMonth = date.getMonth();
+  const purchaseDay = date.getDate();
+
+  if (
+    paymentMethod === 'envelope.transaction.payment_method.CreditCard' &&
+    creditCardDueDay != null &&
+    creditCardDueDay >= 1 &&
+    creditCardDueDay <= 31
+  ) {
+    let monthOffset = 0;
+    if (creditCardClosingDay != null && creditCardClosingDay >= 1 && creditCardClosingDay <= 31) {
+      const invoiceCloseOffset = purchaseDay >= creditCardClosingDay ? 1 : 0;
+      const dueAfterCloseOffset = creditCardDueDay < creditCardClosingDay ? 1 : 0;
+      monthOffset = invoiceCloseOffset + dueAfterCloseOffset;
+    } else if (purchaseDay > creditCardDueDay) {
+      monthOffset = 1;
+    }
+
+    const target = new Date(purchaseYear, purchaseMonth + monthOffset, 1);
+    const targetYear = target.getFullYear();
+    const targetMonth = target.getMonth();
+    const lastDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+    const validDay = Math.min(creditCardDueDay, lastDay);
+    return new Date(targetYear, targetMonth, validDay);
+  }
+
+  return new Date(purchaseYear, purchaseMonth, purchaseDay);
 }
 
-function resolveEffectiveStatus(status: TransactionsStatus, date: Date): TransactionsStatus {
-  if (status === 'transaction.status.pending' && isPastPaymentDate(date)) {
+function isPastPaymentDate(
+  date: Date,
+  paymentMethod?: PaymentMethod,
+  creditCardDueDay?: number | null,
+  creditCardClosingDay?: number | null
+): boolean {
+  const today = new Date();
+  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const dueDate = getEffectiveDueDate(date, paymentMethod, creditCardDueDay, creditCardClosingDay);
+  return dueDate < todayStart;
+}
+
+function resolveEffectiveStatus(
+  status: TransactionsStatus,
+  date: Date,
+  paymentMethod?: PaymentMethod,
+  creditCardDueDay?: number | null,
+  creditCardClosingDay?: number | null
+): TransactionsStatus {
+  if (
+    status === 'transaction.status.pending' &&
+    isPastPaymentDate(date, paymentMethod, creditCardDueDay, creditCardClosingDay)
+  ) {
     return 'transaction.status.overdue';
   }
   return status;
@@ -33,25 +83,46 @@ export class TransactionsMap implements Mapper<Transactions> {
   }
 
   public static toDTO(transactions: Transactions): TransactionsDTO {
-    const mappedEntries = transactions.entries.map((entry) => ({
-      id: entry.id,
-      transactionId: entry.transactionId ?? transactions.id.toString(),
-      amount: Number(entry.amount),
-      date: entry.date,
-      note: entry.note,
-      status: resolveEffectiveStatus(entry.status, entry.date),
-      paymentMethod: entry.paymentMethod,
-      creditCardId: entry.creditCardId,
-      creditCardName: entry.creditCardName,
-    }));
+    const mappedEntries = transactions.entries.map((entry) => {
+      const entryPaymentMethod = entry.paymentMethod ?? transactions.paymentMethod;
+      const entryDueDay = entry.creditCardDueDay ?? (entry.creditCardId ? null : transactions.creditCardDueDay);
+      const entryClosingDay = entry.creditCardClosingDay ?? (entry.creditCardId ? null : transactions.creditCardClosingDay);
+      return {
+        id: entry.id,
+        transactionId: entry.transactionId ?? transactions.id.toString(),
+        amount: Number(entry.amount),
+        date: entry.date,
+        note: entry.note,
+        status: resolveEffectiveStatus(
+          entry.status,
+          entry.date,
+          entryPaymentMethod,
+          entryDueDay,
+          entryClosingDay
+        ),
+        paymentMethod: entry.paymentMethod,
+        creditCardId: entry.creditCardId,
+        creditCardName: entry.creditCardName,
+        creditCardDueDay: entryDueDay,
+        creditCardClosingDay: entryClosingDay,
+      };
+    });
 
     const hasOverdueEntry = mappedEntries.some(
       (entry) => entry.status === 'transaction.status.overdue'
     );
     const effectiveStatus: TransactionsStatus =
-      transactions.status === 'transaction.status.pending' && hasOverdueEntry
-        ? 'transaction.status.overdue'
-        : resolveEffectiveStatus(transactions.status, transactions.date);
+      mappedEntries.length > 0
+        ? (transactions.status === 'transaction.status.pending' && hasOverdueEntry
+            ? 'transaction.status.overdue'
+            : transactions.status)
+        : resolveEffectiveStatus(
+            transactions.status,
+            transactions.date,
+            transactions.paymentMethod,
+            transactions.creditCardDueDay,
+            transactions.creditCardClosingDay
+          );
 
     return {
       id: transactions.id.toString(),
@@ -59,6 +130,8 @@ export class TransactionsMap implements Mapper<Transactions> {
       envelopeId: transactions.envelopeId.value,
       creditCardId: transactions.creditCardId?.value,
       creditCardName: transactions.creditCardName,
+      creditCardDueDay: transactions.creditCardDueDay,
+      creditCardClosingDay: transactions.creditCardClosingDay,
       processedIncomesId: transactions.processedIncomesId?.value,
       debtId: transactions.debtId?.value,
       amount: transactions.amount.value,
@@ -104,6 +177,8 @@ export class TransactionsMap implements Mapper<Transactions> {
       paymentMethod: entry.payment_method ?? entry.paymentMethod ?? undefined,
       creditCardId: entry.credit_card_id ?? entry.creditCardId ?? undefined,
       creditCardName: entry.CreditCard?.name ?? entry.credit_card_name ?? entry.creditCardName ?? undefined,
+      creditCardDueDay: entry.CreditCard?.due_day ?? entry.credit_card_due_day ?? entry.creditCardDueDay ?? null,
+      creditCardClosingDay: entry.CreditCard?.closing_day ?? entry.credit_card_closing_day ?? entry.creditCardClosingDay ?? null,
     }));
 
     const debtOrError = Transactions.create(
@@ -111,6 +186,8 @@ export class TransactionsMap implements Mapper<Transactions> {
         processedIncomesId: raw.processed_incomes_id ? ProcessedIncomesIdOrError.getValue() : undefined,
         creditCardId: CreditCardIdOrError ? CreditCardIdOrError.getValue() : undefined,
         creditCardName: raw.credit_card_name ?? undefined,
+        creditCardDueDay: raw.credit_card_due_day ?? raw.CreditCard?.due_day ?? null,
+        creditCardClosingDay: raw.credit_card_closing_day ?? raw.CreditCard?.closing_day ?? null,
         debtId: DebtIdOrError ? DebtIdOrError.getValue() : undefined,
         envelopeId: EnvelopeIdOrError.getValue(),
         description: DescriptionOrError.getValue(),

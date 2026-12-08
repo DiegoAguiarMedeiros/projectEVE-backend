@@ -1,6 +1,7 @@
 
 import { UpdateDTO } from "../../dtos";
 import { Percentage } from "../../../../shared/domain/Percentage";
+import { Money } from "../../../../shared/domain/Money";
 import { Interface as IEnvelopeRepo } from "../../repos/Interface";
 import { Interface as IFixedExpenseRepo } from "../../../fixed-expenses/repos/Interface";
 import { Interface as IIncomeRepo } from "../../../incomes/repos/Interface";
@@ -51,8 +52,8 @@ export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>
                     data.request.userId.toString(),
                     data.request.id.toString()
                 );
-                const totalWithNew = Math.round((currentTotal + percentage.value) * 100) / 100;
-                if (totalWithNew > 100) {
+                const totalWithNew = Money.round(Money.addPercentages(currentTotal, percentage.value));
+                if (Money.compare(totalWithNew, 100) > 0) {
                     return left(
                         new UpdateErrors.ExceedsTotalPercentageError(totalWithNew)
                     ) as UpdateResponse;

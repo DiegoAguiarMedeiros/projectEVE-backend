@@ -1,4 +1,5 @@
 import { AppError } from "../../../../shared/core/AppError";
+import { Money } from "../../../../shared/domain/Money";
 import { Either, left, Result, right } from "../../../../shared/core/Result";
 import { UseCase } from "../../../../shared/core/UseCase";
 import { Interface as IEnvelopeRepo } from "../../../envelopes/repos/Interface";
@@ -37,8 +38,8 @@ export class DeleteEntryUseCase implements UseCase<DeleteEntryDTO, Promise<Delet
         return left(new EntriesErrors.EntryNotFound(request.entryId));
       }
 
-      if (existing.status === "transaction.status.completed" && Number(existing.amount) > 0) {
-        const amount = Number(existing.amount);
+      if (existing.status === "transaction.status.completed" && Money.toCents(existing.amount) > 0) {
+        const amount = Money.round(existing.amount);
         const delta = transaction.type === "Debit" ? amount : -amount;
         await this.envelopeRepo.adjustAmount(
           transaction.envelopeId.value,

@@ -1,4 +1,5 @@
 import { AppError } from "../../../../shared/core/AppError";
+import { Money } from "../../../../shared/domain/Money";
 import { Either, left, Result, right } from "../../../../shared/core/Result";
 import { UseCase } from "../../../../shared/core/UseCase";
 import { Interface as IEnvelopeRepo } from "../../../envelopes/repos/Interface";
@@ -44,18 +45,18 @@ export class UpdateEntryStatusUseCase
       const oldStatus = existing.status;
       const newStatus = request.status;
 
-      const oldCompleted = oldStatus === "transaction.status.completed" ? Number(existing.amount) : 0;
-      const newCompleted = newStatus === "transaction.status.completed" ? Number(existing.amount) : 0;
-      const completedDelta = Math.round((newCompleted - oldCompleted) * 100) / 100;
+      const oldCompleted = oldStatus === "transaction.status.completed" ? Money.round(existing.amount) : 0;
+      const newCompleted = newStatus === "transaction.status.completed" ? Money.round(existing.amount) : 0;
+      const completedDelta = Money.subtract(newCompleted, oldCompleted);
 
-      if (transaction.type === "Debit" && completedDelta > 0) {
+      if (transaction.type === "Debit" && Money.toCents(completedDelta) > 0) {
         const currentBalance = await this.envelopeRepo.getAmount(
           transaction.envelopeId.value,
           transaction.referenceYear,
           transaction.referenceMonth
         );
-        const available = currentBalance !== null ? Number(currentBalance) : 0;
-        if (completedDelta > available) {
+        const available = currentBalance !== null ? Money.round(currentBalance) : 0;
+        if (Money.compare(completedDelta, available) > 0) {
           return left(new EntriesErrors.ExceedsEnvelopeBudget());
         }
       }

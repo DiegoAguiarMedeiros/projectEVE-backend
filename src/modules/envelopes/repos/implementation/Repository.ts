@@ -1,6 +1,7 @@
 
 import { randomUUID } from "crypto";
 import { col, fn, literal, Op } from "sequelize";
+import { Money } from "../../../../shared/domain/Money";
 import { Envelopes } from "../../domain/Envelopes";
 import { EnvelopesMap as Mapper } from "../../mappers";
 import { Interface } from "../Interface";
@@ -223,7 +224,7 @@ export class Repository implements Interface {
     }
 
     async adjustAmount(envelopeId: string, delta: number, year: number, month: number): Promise<void> {
-        const roundedDelta = Math.round(Number(delta) * 100) / 100;
+        const roundedDelta = Money.round(delta);
         await this.models.EnvelopesAmounts.sequelize.query(
             `INSERT INTO envelopes_amounts (id, envelope_id, amount, year, month, created_at, updated_at)
              VALUES (:id, :envelopeId, :delta, :year, :month, NOW(), NOW())
@@ -245,7 +246,7 @@ export class Repository implements Interface {
 
     async addAmount(envelopeId: string, amount: number, year: number, month: number): Promise<void> {
         await this.models.EnvelopesAmounts.update(
-            { amount },
+            { amount: Money.round(amount) },
             {
                 where: {
                     envelope_id: envelopeId,
@@ -265,7 +266,7 @@ export class Repository implements Interface {
             attributes: ['amount'],
             raw: true,
         });
-        return data ? Number(data.amount) : null;
+        return data ? Money.round(data.amount) : null;
     }
 
     async deleteAmountsByUserAndMonth(userId: string, year: number, month: number): Promise<void> {
@@ -301,7 +302,7 @@ export class Repository implements Interface {
             where.id = { [Op.ne]: excludeId };
         }
         const result = await this.model.sum('percentage', { where });
-        return result || 0;
+        return result ? Money.roundPercentage(result) : 0;
     }
 
 }

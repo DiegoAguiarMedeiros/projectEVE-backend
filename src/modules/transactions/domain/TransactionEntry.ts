@@ -1,3 +1,4 @@
+import { Money } from "../../../shared/domain/Money";
 import { PaymentMethod } from "./PaymentMethod";
 import { TransactionsStatus } from "./TransactionsStatus";
 
@@ -11,6 +12,8 @@ export interface TransactionEntryProps {
   paymentMethod?: PaymentMethod;
   creditCardId?: string;
   creditCardName?: string;
+  creditCardDueDay?: number | null;
+  creditCardClosingDay?: number | null;
 }
 
 export function parseDateOnly(value: string | Date): Date {
@@ -42,19 +45,19 @@ export function aggregateEntries(entries: TransactionEntryProps[]): {
     };
   }
 
-  let totalAmount = 0;
-  let completedAmount = 0;
+  let totalCents = 0;
+  let completedCents = 0;
   let latestDate = parseDateOnly(entries[0].date);
   let allCompleted = true;
   let allCancelled = true;
   let hasOverdue = false;
 
   for (const entry of entries) {
-    const amt = Number(entry.amount) || 0;
-    totalAmount += amt;
+    const amtCents = Money.toCents(entry.amount) || 0;
+    totalCents += amtCents;
 
     if (entry.status === "transaction.status.completed") {
-      completedAmount += amt;
+      completedCents += amtCents;
     } else {
       allCompleted = false;
     }
@@ -91,10 +94,10 @@ export function aggregateEntries(entries: TransactionEntryProps[]): {
       : undefined;
 
   return {
-    totalAmount: Math.round(totalAmount * 100) / 100,
+    totalAmount: Money.fromCents(totalCents),
     latestDate,
     status,
-    completedAmount: Math.round(completedAmount * 100) / 100,
+    completedAmount: Money.fromCents(completedCents),
     paymentMethod,
     creditCardId,
   };

@@ -15,6 +15,29 @@ import { socketService } from '../services/SocketService';
 import models from '../database/sequelize/models'; // caminho para o index.ts dos models
 
 (async () => {
+  for (const colSpec of [
+    { table: 'processed_incomes', column: 'total_income_processed', type: 'NUMERIC(12, 2)', scale: 2 },
+    { table: 'envelopes', column: 'percentage', type: 'NUMERIC(16, 12)', scale: 12 },
+    { table: 'base_envelope', column: 'percentage', type: 'NUMERIC(16, 12)', scale: 12 },
+    { table: 'goals', column: 'percentage', type: 'NUMERIC(16, 12)', scale: 12 },
+  ]) {
+    await models.sequelize.query(
+      `DO $$ BEGIN
+         IF EXISTS (
+           SELECT 1 FROM information_schema.columns
+           WHERE table_schema = 'public'
+             AND table_name = '${colSpec.table}'
+             AND column_name = '${colSpec.column}'
+             AND data_type IN ('double precision', 'real')
+         ) THEN
+           ALTER TABLE "public"."${colSpec.table}"
+             ALTER COLUMN "${colSpec.column}" TYPE ${colSpec.type}
+             USING ROUND("${colSpec.column}"::numeric, ${colSpec.scale});
+         END IF;
+       EXCEPTION WHEN undefined_table THEN null;
+       END $$;`
+    );
+  }
   await models.sequelize.sync({ alter: true });
   for (const enumName of [
     'enum_transactions_payment_method',

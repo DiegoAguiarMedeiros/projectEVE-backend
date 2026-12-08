@@ -1,4 +1,5 @@
 import { col, fn, literal, Op, Sequelize } from "sequelize";
+import { Money } from "../../../../shared/domain/Money";
 import { ProcessedIncomesMap as Mapper } from "../../mappers";
 import { Interface } from "../Interface";
 import { ProcessedIncomes } from "../../domain/ProcessedIncomes";
@@ -177,10 +178,11 @@ export class Repository implements Interface {
 
         const startDate = dayjs(`${year}-${month}-01`).startOf("month").toDate();
         const endDate = dayjs(`${year}-${month}-01`).endOf("month").toDate();
+        const rawSum = await this.model.sum('total_income_processed', {
+            where: { user_id: userId, month: month, year: year }
+        });
         const result: ToalByYearMonths = {
-            total: await this.model.sum('total_income_processed', {
-                where: { user_id: userId, month: month, year: year }
-            })
+            total: rawSum ? Money.round(rawSum) : 0,
         }
         return result;
 

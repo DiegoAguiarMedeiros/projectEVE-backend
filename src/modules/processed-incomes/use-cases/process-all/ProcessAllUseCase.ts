@@ -6,6 +6,7 @@ import { Interface as IEnvelopesRepo } from "../../../envelopes/repos/Interface"
 import { DeleteAll } from "../../../transactions/use-cases/delete-all-by-processed-incomes-id/DeleteAll";
 import { DeleteUseCase as DeleteTransactionUseCase } from "../../../transactions/use-cases/delete/DeleteUseCase";
 import { Id } from "../../../../shared/domain/Id";
+import { Money } from "../../../../shared/domain/Money";
 import { UniqueEntityID } from "../../../../shared/domain/UniqueEntityID";
 import { AppError } from "../../../../shared/core/AppError";
 import { Result, left, right } from "../../../../shared/core/Result";
@@ -53,8 +54,10 @@ export class ProcessAllUseCase implements UseCase<ProcessAllDTO, Promise<Process
 
     try {
       const allEnvelopes = await this.envelopesRepo.getAll(request.userId);
-      const totalPercentage = Math.round(allEnvelopes.reduce((sum, e) => sum + e.percentage.value, 0) * 100) / 100;
-      if (totalPercentage !== 100) {
+      const totalPercentage = Money.round(
+        Money.sumPercentages(allEnvelopes.map((e) => e.percentage.value))
+      );
+      if (Money.compare(totalPercentage, 100) !== 0) {
         return left(new ProcessAllErrors.EnvelopesNotDistributed()) as ProcessAllResponse;
       }
 

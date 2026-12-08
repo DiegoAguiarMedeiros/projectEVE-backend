@@ -13,6 +13,8 @@ export interface TransactionEntryDTO {
   paymentMethod?: PaymentMethod;
   creditCardId?: string;
   creditCardName?: string;
+  creditCardDueDay?: number | null;
+  creditCardClosingDay?: number | null;
 }
 
 export interface TransactionsDTO {
@@ -20,6 +22,8 @@ export interface TransactionsDTO {
   envelopeId: string;
   creditCardId?: string;
   creditCardName?: string;
+  creditCardDueDay?: number | null;
+  creditCardClosingDay?: number | null;
   processedIncomesId?: string;
   debtId?: string;
   description: string;

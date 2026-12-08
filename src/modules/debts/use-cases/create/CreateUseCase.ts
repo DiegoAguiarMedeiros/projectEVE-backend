@@ -32,13 +32,25 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
       return left(new CreateErrors.EnvelopeNotFound(request.envelopeId)) as CreateResponse;
     }
 
+    const startDate = request.startDate
+      ? (typeof request.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(request.startDate)
+          ? new Date(`${request.startDate}T12:00:00`)
+          : new Date(request.startDate))
+      : new Date();
+
+    if (Number.isNaN(startDate.getTime())) {
+      return left(Result.fail<void>('Invalid start date')) as CreateResponse;
+    }
+
+    const derivedPaymentDay = startDate.getDate();
+
     const EnvelopeIdOrError = Id.create(new UniqueEntityID(request.envelopeId));
     const DescriptionOrError = Description.create({ description: request.description });
     const AmountOrError = Balance.create({ balance: request.amount });
     const InstallmentsTotalOrError = Balance.create({ balance: request.installmentsTotal });
     const InstallmentsPaidOrError = Balance.create({ balance: request.installmentsPaid });
 
-    const PaymentDayOrError = PaymentDay.create({ paymentDay: request.paymentDay });
+    const PaymentDayOrError = PaymentDay.create({ paymentDay: derivedPaymentDay });
     const dtoResult = Result.combine([
       EnvelopeIdOrError, DescriptionOrError, AmountOrError, InstallmentsTotalOrError, InstallmentsPaidOrError, PaymentDayOrError
     ]);
@@ -71,12 +83,6 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
     if (debtType === 'CreditCard' && !creditCardId) {
       return left(Result.fail<void>('Credit card is required for credit card debts')) as CreateResponse;
     }
-
-    const startDate = request.startDate
-      ? (typeof request.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(request.startDate)
-          ? new Date(`${request.startDate}T12:00:00`)
-          : new Date(request.startDate))
-      : new Date();
 
     try {
 

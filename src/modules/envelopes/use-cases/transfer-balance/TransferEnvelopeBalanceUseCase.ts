@@ -1,5 +1,6 @@
 import { AppError } from "../../../../shared/core/AppError";
 import { Either, left, right } from "../../../../shared/core/Result";
+import { Money } from "../../../../shared/domain/Money";
 import { Interface as IEnvelopesRepository } from "../../repos/Interface";
 import { CreateUseCase } from "../../../transactions/use-cases/create/CreateUseCase";
 import { TransferEnvelopeBalanceErrors } from "./TransferEnvelopeBalanceErrors";
@@ -35,7 +36,8 @@ export class TransferEnvelopeBalanceUseCase {
         year,
         month,
     }: Request): Promise<Response> {
-        if (amount <= 0) {
+        const normalizedAmount = Money.round(amount);
+        if (Money.toCents(normalizedAmount) <= 0) {
             return left(new TransferEnvelopeBalanceErrors.InvalidTransferError("Amount must be greater than zero"));
         }
 
@@ -55,9 +57,9 @@ export class TransferEnvelopeBalanceUseCase {
 
         // Get current amounts for the specific month/year to validate sufficient funds
         const fromAmount = await this.envelopesRepository.getAmount(fromEnvelopeId, year, month);
-        const currentFromAmount = fromAmount ? Number(fromAmount) : 0;
+        const currentFromAmount = fromAmount !== null ? Money.round(fromAmount) : 0;
 
-        if (currentFromAmount < amount) {
+        if (Money.compare(currentFromAmount, normalizedAmount) < 0) {
             return left(new TransferEnvelopeBalanceErrors.InsufficientFundsError("Insufficient funds in source envelope"));
         }
 
@@ -71,7 +73,7 @@ export class TransferEnvelopeBalanceUseCase {
                 userId: userId,
                 envelopeId: fromEnvelopeId,
                 description: `transfer.sent_to|${toEnvelope.name.value}`,
-                amount: amount,
+                amount: normalizedAmount,
                 date: transferDate,
                 referenceYear: year,
                 referenceMonth: month,
@@ -92,7 +94,7 @@ export class TransferEnvelopeBalanceUseCase {
                 userId: userId,
                 envelopeId: toEnvelopeId,
                 description: `transfer.received_from|${fromEnvelope.name.value}`,
-                amount: amount,
+                amount: normalizedAmount,
                 date: transferDate,
                 referenceYear: year,
                 referenceMonth: month,
