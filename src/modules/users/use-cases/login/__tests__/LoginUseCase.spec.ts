@@ -94,6 +94,20 @@ describe('LoginUserUseCase', () => {
       expect(result.isLeft()).toBe(true);
       expect(result.value).toBeInstanceOf(LoginUseCaseErrors.EmailNotVerifiedError);
     });
+
+    it('deve retornar UnexpectedError quando falha ao salvar sessão no Redis', async () => {
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const user = UserMap.toDomain(rawVerifiedUser);
+      jest.spyOn(user.password, 'comparePassword').mockResolvedValue(true);
+      repo.getUserByEmail.mockResolvedValue(user);
+      authService.saveAuthenticatedUser.mockRejectedValue(new Error('Redis offline'));
+
+      const result = await useCase.execute(makeRequest());
+      expect(result.isLeft()).toBe(true);
+      expect(result.value).toBeInstanceOf(AppError.UnexpectedError);
+      expect(consoleErrorSpy).toHaveBeenCalled();
+      consoleErrorSpy.mockRestore();
+    });
   });
 
   describe('success', () => {

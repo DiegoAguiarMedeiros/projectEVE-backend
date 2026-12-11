@@ -72,15 +72,17 @@ export abstract class AbstractRedisClient {
 
   public set(key: RedisCommandArgument, value: any): Promise<any> {
     return new Promise(async (resolve, reject) => {
-      const data = await this.client.set(key, value)
-        .catch((err) => reject(err)) || null;
-      if (data != null) {
-        this.client.expire(key, this.tokenExpiryTime)
-        return resolve(data);
-      } else {
-        return reject('error')
+      try {
+        const data = await this.client.set(key, value, { EX: this.tokenExpiryTime });
+        if (data != null) {
+          return resolve(data);
+        }
+        return reject(new Error('Redis SET returned null'));
+      } catch (err) {
+        console.error('[Redis]: SET failed:', err);
+        return reject(err);
       }
-    })
+    });
   }
 
   public deleteOne(key: RedisCommandArgument): Promise<number> {
