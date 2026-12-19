@@ -553,7 +553,7 @@ export class ShareItemController extends BaseController {
 
   protected async executeImpl(req: DecodedExpressRequest, res: Response): Promise<any> {
     const { id: ownerUserId } = req.decoded;
-    const { groupId } = req.params;
+    const { groupId } = req.params as Record<string, string>;
     const result = await this.useCase.execute({
       groupId,
       ownerUserId,
@@ -678,7 +678,7 @@ export class GetGroupSharesController extends BaseController {
 
   protected async executeImpl(req: DecodedExpressRequest, res: Response): Promise<any> {
     const { id: userId } = req.decoded;
-    const { groupId } = req.params;
+    const { groupId } = req.params as Record<string, string>;
     const now = new Date();
     const year = req.query.year ? Number(req.query.year) : now.getFullYear();
     const month = req.query.month ? Number(req.query.month) : now.getMonth() + 1;
@@ -823,7 +823,7 @@ export class UnshareItemController extends BaseController {
 
   protected async executeImpl(req: DecodedExpressRequest, res: Response): Promise<any> {
     const { id: requesterUserId } = req.decoded;
-    const { groupId, shareId } = req.params;
+    const { groupId, shareId } = req.params as Record<string, string>;
     const result = await this.useCase.execute({ groupId, shareId, requesterUserId });
 
     if (result.isLeft()) {

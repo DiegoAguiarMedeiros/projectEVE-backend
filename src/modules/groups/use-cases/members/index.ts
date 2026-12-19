@@ -119,7 +119,7 @@ export class InviteMemberController extends BaseController {
 
   protected async executeImpl(req: DecodedExpressRequest, res: Response): Promise<any> {
     const { id: inviterUserId } = req.decoded;
-    const { groupId } = req.params;
+    const { groupId } = req.params as Record<string, string>;
     const result = await this.useCase.execute({
       groupId,
       inviterUserId,
@@ -225,7 +225,7 @@ export class RespondInvitationController extends BaseController {
 
   protected async executeImpl(req: DecodedExpressRequest, res: Response): Promise<any> {
     const { id: userId } = req.decoded;
-    const { memberId } = req.params;
+    const { memberId } = req.params as Record<string, string>;
     const result = await this.useCase.execute({
       memberId,
       userId,
@@ -316,7 +316,7 @@ export class RemoveMemberController extends BaseController {
 
   protected async executeImpl(req: DecodedExpressRequest, res: Response): Promise<any> {
     const { id: requesterUserId } = req.decoded;
-    const { groupId, memberUserId } = req.params;
+    const { groupId, memberUserId } = req.params as Record<string, string>;
     const result = await this.useCase.execute({ groupId, requesterUserId, memberUserId });
 
     if (result.isLeft()) {

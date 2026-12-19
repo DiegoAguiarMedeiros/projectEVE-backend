@@ -19,9 +19,10 @@ export class GetAllByCardController extends BaseController {
   ): Promise<any> {
     try {
       const { id: userId } = req.decoded;
-      const year = parseInt(req.params.year, 10);
-      const month = parseInt(req.params.month, 10);
-      const cardId = req.params.id;
+      const params = req.params as Record<string, string>;
+      const year = parseInt(params.year, 10);
+      const month = parseInt(params.month, 10);
+      const cardId = params.id;
       const page = req.query.page ? parseInt(req.query.page as string, 10) : 0;
       const pageSize = req.query.pageSize
         ? parseInt(req.query.pageSize as string, 10)
@@ -76,8 +77,9 @@ export class GetCardsSummaryController extends BaseController {
   ): Promise<any> {
     try {
       const { id: userId } = req.decoded;
-      const year = parseInt(req.params.year, 10);
-      const month = parseInt(req.params.month, 10);
+      const params = req.params as Record<string, string>;
+      const year = parseInt(params.year, 10);
+      const month = parseInt(params.month, 10);
       const summary = this.repo.getCardsMonthlySummary
         ? await this.repo.getCardsMonthlySummary(userId, year, month)
         : {};

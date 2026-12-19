@@ -49,7 +49,7 @@ export class MarkNotificationAsReadController extends BaseController {
 
   protected async executeImpl(req: DecodedExpressRequest, res: Response): Promise<any> {
     const { id: userId } = req.decoded;
-    const { id } = req.params;
+    const { id } = req.params as Record<string, string>;
     const result = await this.useCase.execute({ id, userId });
     if (result.isLeft()) {
       if (result.value instanceof NotificationNotFoundError) {

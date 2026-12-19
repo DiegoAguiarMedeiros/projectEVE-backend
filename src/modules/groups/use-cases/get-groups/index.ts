@@ -139,7 +139,7 @@ export class GetGroupByIdController extends BaseController {
 
   protected async executeImpl(req: DecodedExpressRequest, res: Response): Promise<any> {
     const { id: userId } = req.decoded;
-    const { groupId } = req.params;
+    const { groupId } = req.params as Record<string, string>;
     const result = await this.useCase.execute({ groupId, userId });
     if (result.isLeft()) {
       const error = result.value;

@@ -267,7 +267,7 @@ export class TransferGroupFundsController extends BaseController {
 
   protected async executeImpl(req: DecodedExpressRequest, res: Response): Promise<any> {
     const { id: fromUserId } = req.decoded;
-    const { groupId } = req.params;
+    const { groupId } = req.params as Record<string, string>;
     const result = await this.useCase.execute({
       groupId,
       fromUserId,
@@ -357,7 +357,7 @@ export class GetGroupTransfersController extends BaseController {
 
   protected async executeImpl(req: DecodedExpressRequest, res: Response): Promise<any> {
     const { id: userId } = req.decoded;
-    const { groupId } = req.params;
+    const { groupId } = req.params as Record<string, string>;
     const result = await this.useCase.execute({ groupId, userId });
 
     if (result.isLeft()) {
