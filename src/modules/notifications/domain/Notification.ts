@@ -9,7 +9,9 @@ export type NotificationType =
   | 'group_invite_accepted'
   | 'group_invite_rejected'
   | 'item_shared'
-  | 'group_transfer_received';
+  | 'group_transfer_received'
+  | 'bill_split_received'
+  | 'bill_split_paid';
 
 export interface NotificationProps {
   userId: Id;

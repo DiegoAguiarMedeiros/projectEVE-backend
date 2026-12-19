@@ -10,10 +10,11 @@ import {
 } from "./EntriesControllers";
 import { UpdateEntryStatusUseCase } from "./UpdateEntryStatusUseCase";
 import { UpdateEntryUseCase } from "./UpdateEntryUseCase";
+import { billSplitService } from "../../services/BillSplitService";
 
 const addEntryUseCase = new AddEntryUseCase(transactionRepo, envelopeRepo);
 const updateEntryUseCase = new UpdateEntryUseCase(transactionRepo, envelopeRepo);
-const updateEntryStatusUseCase = new UpdateEntryStatusUseCase(transactionRepo, envelopeRepo);
+const updateEntryStatusUseCase = new UpdateEntryStatusUseCase(transactionRepo, envelopeRepo, billSplitService);
 const deleteEntryUseCase = new DeleteEntryUseCase(transactionRepo, envelopeRepo);
 
 const addEntryController = new AddEntryController(addEntryUseCase);

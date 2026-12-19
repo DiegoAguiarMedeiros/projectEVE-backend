@@ -17,6 +17,29 @@ export interface TransactionEntryDTO {
   creditCardClosingDay?: number | null;
 }
 
+export interface TransactionSplitInputDTO {
+  groupId: string;
+  participantUserId: string;
+  amount: number;
+  percentage?: number;
+}
+
+export interface TransactionSplitParticipantDTO {
+  id: string;
+  participantUserId: string;
+  participantName: string;
+  amount: number;
+  percentage?: number | null;
+  status: 'pending' | 'paid';
+  paidAt?: Date | string | null;
+}
+
+export interface TransactionSplitInfoDTO {
+  role: 'owner' | 'participant';
+  ownerName?: string;
+  participants?: TransactionSplitParticipantDTO[];
+}
+
 export interface TransactionsDTO {
   id: string;
   envelopeId: string;
@@ -36,6 +59,7 @@ export interface TransactionsDTO {
   status: TransactionsStatus;
   isTranslatable?: boolean;
   entries?: TransactionEntryDTO[];
+  splitInfo?: TransactionSplitInfoDTO;
 }
 
 
@@ -55,6 +79,7 @@ export interface TransactionsIdDTO extends Omit<
 
 export interface CreateDTO extends Omit<TransactionsDTO, 'id'> {
   userId: string;
+  splits?: TransactionSplitInputDTO[];
 }
 export interface DeleteDTO extends TransactionsIdDTO { userId: string; }
 

@@ -6,6 +6,7 @@ import { TransactionsDTO } from "../../dtos";
 import { GetAllByEnvelopeUseCase } from "./GetAllByEnvelopeUseCase";
 import { TransactionsMap as Mapper } from "../../mappers";
 import { Transactions, TransactionsType } from "../../domain";
+import { billSplitService } from "../../services/BillSplitService";
 
 export class GetAllByEnvelopeController extends BaseController {
     private useCase: GetAllByEnvelopeUseCase;
@@ -38,12 +39,14 @@ export class GetAllByEnvelopeController extends BaseController {
             } else {
 
                 const data: PaginationDTO<Transactions> = result.value.getValue();
+                const mapped = data.data.map((item: any) => Mapper.toDTO(item));
+                const enriched = await billSplitService.enrichTransactionsWithSplitInfo(mapped);
                 return this.ok<PaginationDTO<TransactionsDTO>>(res, {
                     currentPage: data.currentPage,
                     pageSize: data.pageSize,
                     totalItems: data.totalItems,
                     totalPages: data.totalPages,
-                    data: data.data.map((item: any) => Mapper.toDTO(item)),
+                    data: enriched,
                 });
             }
 

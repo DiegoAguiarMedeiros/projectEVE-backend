@@ -14,17 +14,25 @@ import { UpdateErrors } from "./UpdateErrors";
 import { UpdateResponse } from "./UpdateResponse";
 import { UpdateDTO } from "../../dtos";
 import { DomainEvents } from "../../../../shared/domain/events/DomainEvents";
+import { BillSplitService } from "../../services/BillSplitService";
 
 
 export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>> {
     private repo: ITransactionsRepo;
     private domainEvents: any;
     private envelopeRepo: IEnvelopeRepo;
+    private billSplitService?: BillSplitService;
 
-    constructor(repo: ITransactionsRepo, domainEvents: DomainEvents, envelopeRepo: IEnvelopeRepo) {
+    constructor(
+        repo: ITransactionsRepo,
+        domainEvents: DomainEvents,
+        envelopeRepo: IEnvelopeRepo,
+        billSplitService?: BillSplitService
+    ) {
         this.repo = repo;
         this.domainEvents = domainEvents;
         this.envelopeRepo = envelopeRepo;
+        this.billSplitService = billSplitService;
     }
     async execute(data: UpdateDTO): Promise<Promise<UpdateResponse>> {
         try {
@@ -129,6 +137,13 @@ export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>
                     );
                 }
 
+                if (this.billSplitService) {
+                    await this.billSplitService.handleParticipantTransactionStatusChange(
+                        transaction.id.toString(),
+                        newAgg.status
+                    );
+                }
+
                 return right(Result.ok<void>()) as UpdateResponse;
             }
 
@@ -200,7 +215,15 @@ export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>
                 });
             }
             this.domainEvents.dispatchEventsForAggregate(transaction.id);
-            if (updateData) return right(Result.ok<void>()) as UpdateResponse;
+            if (updateData) {
+                if (oldStatus !== transaction.status && this.billSplitService) {
+                    await this.billSplitService.handleParticipantTransactionStatusChange(
+                        transaction.id.toString(),
+                        transaction.status
+                    );
+                }
+                return right(Result.ok<void>()) as UpdateResponse;
+            }
 
             return left(
                 new UpdateErrors.UpdateError(transaction.id.toString())

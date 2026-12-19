@@ -5,6 +5,7 @@ import { TextUtils } from "../../../../shared/utils/TextUtils";
 import { CreateDTO } from "../../dtos";
 import { CreateUseCase } from "./CreateUseCase";
 import { CreateErrors } from "./CreateErrors";
+import { billSplitService } from "../../services/BillSplitService";
 
 export class CreateController extends BaseController {
 
@@ -24,6 +25,17 @@ export class CreateController extends BaseController {
       userId: id,
     }
     try {
+      if (Array.isArray(dto.splits) && dto.splits.length > 0) {
+        const splitValidationError = await billSplitService.validateSplits(
+          id,
+          Number(dto.amount),
+          dto.splits
+        );
+        if (splitValidationError) {
+          return this.clientError(res, splitValidationError);
+        }
+      }
+
       const result = await this.useCase.execute(dto);
 
       if (result.isLeft()) {
@@ -37,6 +49,20 @@ export class CreateController extends BaseController {
         }
 
       } else {
+        if (Array.isArray(dto.splits) && dto.splits.length > 0) {
+          const createdTx = result.value.getValue();
+          await billSplitService.createSplitsForTransaction({
+            ownerUserId: id,
+            ownerEnvelopeId: createdTx.envelopeId.value,
+            ownerTransactionId: createdTx.id.toString(),
+            description: createdTx.description.value,
+            totalAmount: Number(createdTx.amount.value),
+            date: createdTx.date,
+            referenceYear: createdTx.referenceYear,
+            referenceMonth: createdTx.referenceMonth,
+            splits: dto.splits,
+          });
+        }
         return this.ok(res);
       }
 

@@ -8,6 +8,7 @@ import { left, Result, right } from "../../../../shared/core/Result";
 import { UseCase } from "../../../../shared/core/UseCase";
 import { DeleteErrors } from "./DeleteErrors";
 import { DeleteResponse } from "./DeleteResponse";
+import { BillSplitService } from "../../services/BillSplitService";
 
 
 
@@ -15,11 +16,18 @@ export class DeleteUseCase implements UseCase<DeleteDTO, Promise<DeleteResponse>
     private repo: ITransactionRepo;
     private envelopeRepo: IEnvelopeRepo;
     private debtRepo?: IDebtRepo;
+    private billSplitService?: BillSplitService;
 
-    constructor(repo: ITransactionRepo, envelopeRepo: IEnvelopeRepo, debtRepo?: IDebtRepo) {
+    constructor(
+        repo: ITransactionRepo,
+        envelopeRepo: IEnvelopeRepo,
+        debtRepo?: IDebtRepo,
+        billSplitService?: BillSplitService
+    ) {
         this.repo = repo;
         this.envelopeRepo = envelopeRepo;
         this.debtRepo = debtRepo;
+        this.billSplitService = billSplitService;
     }
     async execute(request: DeleteDTO): Promise<DeleteResponse> {
 
@@ -48,6 +56,10 @@ export class DeleteUseCase implements UseCase<DeleteDTO, Promise<DeleteResponse>
 
             if (transaction.status === 'transaction.status.completed' && transaction.debtId?.value && this.debtRepo) {
                 await this.debtRepo.updateInstallmentsPaid(transaction.debtId.value, -1);
+            }
+
+            if (this.billSplitService) {
+                await this.billSplitService.handleTransactionDeleted(request.id.toString());
             }
 
             await this.repo.delete(request.id.toString());

@@ -5,6 +5,7 @@ import { UseCase } from "../../../../shared/core/UseCase";
 import { Interface as IEnvelopeRepo } from "../../../envelopes/repos/Interface";
 import { TransactionsStatus, aggregateEntries } from "../../domain";
 import { Interface as ITransactionsRepo } from "../../repos/Interface";
+import { BillSplitService } from "../../services/BillSplitService";
 import { EntriesErrors } from "./EntriesErrors";
 
 export interface UpdateEntryStatusDTO {
@@ -27,7 +28,8 @@ export class UpdateEntryStatusUseCase
 {
   constructor(
     private repo: ITransactionsRepo,
-    private envelopeRepo: IEnvelopeRepo
+    private envelopeRepo: IEnvelopeRepo,
+    private billSplitService?: BillSplitService
   ) {}
 
   async execute(request: UpdateEntryStatusDTO): Promise<UpdateEntryStatusResponse> {
@@ -79,6 +81,13 @@ export class UpdateEntryStatusUseCase
           delta,
           transaction.referenceYear,
           transaction.referenceMonth
+        );
+      }
+
+      if (this.billSplitService) {
+        await this.billSplitService.handleParticipantTransactionStatusChange(
+          transaction.id.toString(),
+          agg.status
         );
       }
 

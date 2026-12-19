@@ -9,17 +9,25 @@ import { AppError } from "../../../../shared/core/AppError";
 import { UpdateStatusErrors } from "./UpdateStatusErrors";
 import { UpdateStatusResponse } from "./UpdateStatusResponse";
 import { UpdateStatusDTO } from "../../dtos";
+import { BillSplitService } from "../../services/BillSplitService";
 
 
 export class UpdateStatusUseCase implements UseCase<UpdateStatusDTO, Promise<UpdateStatusResponse>> {
     private repo: ITransactionsRepo;
     private envelopeRepo: IEnvelopeRepo;
     private debtRepo: IDebtRepo;
+    private billSplitService?: BillSplitService;
 
-    constructor(repo: ITransactionsRepo, envelopeRepo: IEnvelopeRepo, debtRepo: IDebtRepo) {
+    constructor(
+        repo: ITransactionsRepo,
+        envelopeRepo: IEnvelopeRepo,
+        debtRepo: IDebtRepo,
+        billSplitService?: BillSplitService
+    ) {
         this.repo = repo;
         this.envelopeRepo = envelopeRepo;
         this.debtRepo = debtRepo;
+        this.billSplitService = billSplitService;
     }
 
     async execute(data: UpdateStatusDTO): Promise<Promise<UpdateStatusResponse>> {
@@ -78,6 +86,13 @@ export class UpdateStatusUseCase implements UseCase<UpdateStatusDTO, Promise<Upd
                 } else if (wasCompleted) {
                     await this.debtRepo.updateInstallmentsPaid(transaction.debtId.value, -1);
                 }
+            }
+
+            if (oldStatus !== newStatus && this.billSplitService) {
+                await this.billSplitService.handleParticipantTransactionStatusChange(
+                    transaction.id.toString(),
+                    newStatus
+                );
             }
 
             return right(Result.ok<void>()) as UpdateStatusResponse;
