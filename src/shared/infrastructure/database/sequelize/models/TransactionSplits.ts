@@ -8,9 +8,9 @@ class TransactionSplits extends Model {
     TransactionSplits.belongsTo(models.Users, { foreignKey: 'participant_user_id', as: 'ParticipantUser' });
     TransactionSplits.belongsTo(models.Envelopes, { foreignKey: 'owner_envelope_id', as: 'OwnerEnvelope' });
     TransactionSplits.belongsTo(models.Envelopes, { foreignKey: 'participant_envelope_id', as: 'ParticipantEnvelope' });
-    TransactionSplits.belongsTo(models.Transactions, { foreignKey: 'owner_transaction_id', as: 'OwnerTransaction' });
-    TransactionSplits.belongsTo(models.Transactions, { foreignKey: 'participant_transaction_id', as: 'ParticipantTransaction' });
-    TransactionSplits.belongsTo(models.Transactions, { foreignKey: 'settlement_transaction_id', as: 'SettlementTransaction' });
+    TransactionSplits.belongsTo(models.Transactions, { foreignKey: 'owner_transaction_id', as: 'OwnerTransaction', onDelete: 'CASCADE' });
+    TransactionSplits.belongsTo(models.Transactions, { foreignKey: 'participant_transaction_id', as: 'ParticipantTransaction', onDelete: 'CASCADE' });
+    TransactionSplits.belongsTo(models.Transactions, { foreignKey: 'settlement_transaction_id', as: 'SettlementTransaction', onDelete: 'SET NULL' });
   }
 }
 

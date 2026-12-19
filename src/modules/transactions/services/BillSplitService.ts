@@ -358,9 +358,17 @@ export class BillSplitService {
   }
 
   private async revertSettlement(split: any): Promise<void> {
-    if (split.settlement_transaction_id) {
+    const settlementId = split.settlement_transaction_id;
+
+    await split.update({
+      status: 'pending',
+      paid_at: null,
+      settlement_transaction_id: null,
+    });
+
+    if (settlementId) {
       const settlementRow = await models.Transactions.findByPk(
-        split.settlement_transaction_id,
+        settlementId,
         { raw: true }
       );
       if (settlementRow) {
@@ -381,12 +389,6 @@ export class BillSplitService {
       }
     }
 
-    await split.update({
-      status: 'pending',
-      paid_at: null,
-      settlement_transaction_id: null,
-    });
-
     socketService.emitToUser(split.owner_user_id, 'sync:invalidate', {
       resource: 'transactions',
       method: 'PUT',
@@ -404,6 +406,12 @@ export class BillSplitService {
   async handleTransactionDeleted(transactionId: string): Promise<void> {
     if (!this.splitModel) return;
 
+    // 0. If deleted tx is a settlement credit tx, detach it from the split row first
+    await this.splitModel.update(
+      { settlement_transaction_id: null },
+      { where: { settlement_transaction_id: transactionId } }
+    );
+
     // 1. Check if deleted tx is a participant's split transaction
     const participantSplit = await this.splitModel.findOne({
       where: { participant_transaction_id: transactionId },
@@ -416,21 +424,26 @@ export class BillSplitService {
       return;
     }
 
-    // 2. Check if deleted tx is an owner's split transaction -> clean up pending participant txs
+    // 2. Check if deleted tx is an owner's split transaction -> destroy split row FIRST, then delete pending participant tx
     const ownerSplits = await this.splitModel.findAll({
       where: { owner_transaction_id: transactionId },
     });
     for (const split of ownerSplits) {
-      if (split.status === 'pending' && split.participant_transaction_id) {
-        await transactionRepo.delete(split.participant_transaction_id);
-        socketService.emitToUser(split.participant_user_id, 'sync:invalidate', {
+      const wasPending = split.status === 'pending';
+      const participantTxId = split.participant_transaction_id;
+      const participantUserId = split.participant_user_id;
+
+      await split.destroy();
+
+      if (wasPending && participantTxId) {
+        await transactionRepo.delete(participantTxId);
+        socketService.emitToUser(participantUserId, 'sync:invalidate', {
           resource: 'transactions',
           method: 'DELETE',
           keys: [['transactions'], ['envelopes']],
           timestamp: Date.now(),
         });
       }
-      await split.destroy();
     }
   }
 
