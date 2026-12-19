@@ -28,6 +28,7 @@ interface ProcessedIncomesProps {
   isReprocessed: boolean;
   isSplitted: boolean;
   shouldAddFixedExpenses?: boolean;
+  isPendingAllocation?: boolean;
 }
 
 
@@ -92,6 +93,12 @@ export class ProcessedIncomes extends AggregateRoot<ProcessedIncomesProps> {
   }
   get shouldAddFixedExpenses(): boolean {
     return this.props.shouldAddFixedExpenses ?? true;
+  }
+  get isPendingAllocation(): boolean {
+    return this.props.isPendingAllocation ?? false;
+  }
+  public updateIsPendingAllocation(isPendingAllocation: boolean): void {
+    this.props.isPendingAllocation = isPendingAllocation;
   }
   private constructor(props: ProcessedIncomesProps, id?: UniqueEntityID) {
     super(props, id);

@@ -3,6 +3,7 @@ import { deleteController } from "../../../use-cases/delete";
 import { deleteAllByEnvelopeController } from "../../../use-cases/delete-all-by-envelope";
 import { getAllController } from "../../../use-cases/get-all";
 import { getAllByEnvelopeController } from "../../../use-cases/get-all-by-envelope";
+import { getAllByCardController, getCardsSummaryController } from "../../../use-cases/get-all-by-card";
 import { getByIdController } from "../../../use-cases/get-by-id";
 import { getUpcomingPendingTransactionController } from "../../../use-cases/get-upcoming-pending-transactions";
 import { updateController } from "../../../use-cases/update";
@@ -18,6 +19,8 @@ const transactionController = {
     create:createController,
     getAll:getAllController,
     getAllByEnvelope:getAllByEnvelopeController,
+    getAllByCard:getAllByCardController,
+    getCardsSummary:getCardsSummaryController,
     get:getByIdController,
     delete:deleteController,
     deleteAllByEnvelope:deleteAllByEnvelopeController,

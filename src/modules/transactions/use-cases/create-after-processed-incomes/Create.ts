@@ -62,6 +62,10 @@ export class Create implements UseCase<CreateDTO, Promise<Response>> {
         return left(new CreateErrors.ProcessedIncomesDoesntExistError(processedIncomesId));
       }
 
+      if (processedIncomes.isPendingAllocation) {
+        return right(Result.ok<void>());
+      }
+
       const envelopes = await this.envelopsRepo.getAll(processedIncomes.userId.value);
 
       if (!envelopes) {
@@ -89,6 +93,16 @@ export class Create implements UseCase<CreateDTO, Promise<Response>> {
 
       if (!processedIncomes.isSplitted) {
         if (processedIncomes.envelopeId) {
+          if (typeof this.envelopsRepo.adjustAmount === 'function') {
+            for (const env of envelopes) {
+              await this.envelopsRepo.adjustAmount(
+                env.id.toString(),
+                0,
+                processedIncomes.year.value,
+                processedIncomes.month.value
+              );
+            }
+          }
           const validDay = clampDay(processedIncomes.year.value, processedIncomes.month.value, processedIncomes.day.value);
           await this.createUseCase.execute({
             processedIncomesId: processedIncomesId,
@@ -145,6 +159,16 @@ export class Create implements UseCase<CreateDTO, Promise<Response>> {
       }
 
       if (processedIncomes.isSplitted) {
+        if (typeof this.envelopsRepo.adjustAmount === 'function') {
+          for (const env of envelopes) {
+            await this.envelopsRepo.adjustAmount(
+              env.id.toString(),
+              0,
+              processedIncomes.year.value,
+              processedIncomes.month.value
+            );
+          }
+        }
 
         const limit = pLimit(10);
         const creditPromises: any[] = [];

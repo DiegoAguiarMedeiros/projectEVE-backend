@@ -51,6 +51,14 @@ import models from '../database/sequelize/models'; // caminho para o index.ts do
        END $$;`
     );
   }
+  for (const shareType of ['budget', 'income', 'credit_card']) {
+    await models.sequelize.query(
+      `DO $$ BEGIN
+         ALTER TYPE "public"."enum_group_shares_resource_type" ADD VALUE IF NOT EXISTS '${shareType}';
+       EXCEPTION WHEN undefined_object THEN null;
+       END $$;`
+    );
+  }
   await models.sequelize.query(
     `UPDATE transactions
      SET reference_year = EXTRACT(YEAR FROM date)::int,
@@ -141,6 +149,8 @@ import models from '../database/sequelize/models'; // caminho para o index.ts do
       path.resolve(__dirname, '../../../modules/goals/infra/http/routes/*.js'),
       path.resolve(__dirname, '../../../modules/transactions/infra/http/routes/*.js'),
       path.resolve(__dirname, '../../../modules/graph/infra/http/routes/*.js'),
+      path.resolve(__dirname, '../../../modules/notifications/infra/http/routes/*.js'),
+      path.resolve(__dirname, '../../../modules/groups/infra/http/routes/*.js'),
     ],
   };
 

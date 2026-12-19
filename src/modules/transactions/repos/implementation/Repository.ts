@@ -265,6 +265,168 @@ export class Repository implements Interface {
             ],
         });
     }
+
+    private buildCardWhereClause(cardId: string, year: number, month: number, type?: string): any {
+        const safeCardId = this.models.sequelize.escape(cardId);
+        const whereClause: any = {
+            reference_year: year,
+            reference_month: month,
+            payment_method: this.notReallocationCondition(),
+            [Op.and]: [
+                {
+                    [Op.or]: [
+                        { type: 'Debit' },
+                        { processed_incomes_id: null },
+                    ],
+                },
+                {
+                    [Op.or]: [
+                        { credit_card_id: cardId },
+                        Sequelize.literal(`EXISTS (SELECT 1 FROM transaction_entries te WHERE te.transaction_id = "Transactions"."id" AND te.credit_card_id = ${safeCardId})`),
+                    ],
+                },
+            ],
+        };
+
+        if (type && (type === "Debit" || type === "Credit")) {
+            whereClause.type = type;
+        }
+
+        return whereClause;
+    }
+
+    async getAllByCard(
+        userId: string,
+        cardId: string,
+        year: number,
+        month: number,
+        page?: number,
+        pageSize?: number,
+        orderBy?: string,
+        order?: string,
+        type?: string
+    ): Promise<Transactions[]> {
+        const limit = pageSize || undefined;
+        const offset = page ? page * (pageSize || 10) : 0;
+        const allowedColumns = ["description", "amount", "date", "payment_method", "type", "status", "created_at"];
+        const allowedOrders = ["asc", "desc"];
+
+        const safeOrderBy = allowedColumns.includes(orderBy || "") ? orderBy : "date";
+        const safeOrder = allowedOrders.includes(order || "") ? order : "desc";
+
+        const whereClause = this.buildCardWhereClause(cardId, year, month, type);
+
+        const data = await this.model.findAll({
+            limit,
+            offset,
+            order: [[safeOrderBy, safeOrder]],
+            where: whereClause,
+            include: [
+                {
+                    model: this.models.Envelopes,
+                    as: 'Envelope',
+                    where: { user_id: userId },
+                    required: true,
+                },
+                {
+                    model: this.models.CreditCards,
+                    as: 'CreditCard',
+                    attributes: ['name', 'due_day', 'closing_day'],
+                    required: false,
+                },
+                ...this.getEntriesInclude(),
+            ],
+        });
+
+        return data.map((e: any) => {
+            const raw = e.get({ plain: true });
+            return Mapper.toDomain({
+                ...raw,
+                credit_card_name: raw.CreditCard?.name ?? null,
+                credit_card_due_day: raw.CreditCard?.due_day ?? null,
+                credit_card_closing_day: raw.CreditCard?.closing_day ?? null,
+            });
+        });
+    }
+
+    async countAllByCard(
+        userId: string,
+        cardId: string,
+        year: number,
+        month: number,
+        type?: string
+    ): Promise<number> {
+        const whereClause = this.buildCardWhereClause(cardId, year, month, type);
+
+        return await this.model.count({
+            where: whereClause,
+            include: [
+                {
+                    model: this.models.Envelopes,
+                    as: 'Envelope',
+                    where: { user_id: userId },
+                    required: true,
+                },
+            ],
+        });
+    }
+
+    async getCardsMonthlySummary(
+        userId: string,
+        year: number,
+        month: number
+    ): Promise<Record<string, { total: number; count: number }>> {
+        const txs = await this.model.findAll({
+            where: {
+                reference_year: year,
+                reference_month: month,
+                payment_method: this.notReallocationCondition(),
+                [Op.or]: [
+                    { type: 'Debit' },
+                    { processed_incomes_id: null },
+                ],
+            },
+            include: [
+                {
+                    model: this.models.Envelopes,
+                    as: 'Envelope',
+                    attributes: ['id'],
+                    where: { user_id: userId },
+                    required: true,
+                },
+                ...this.getEntriesInclude(),
+            ],
+        });
+
+        const summary: Record<string, { total: number; count: number }> = {};
+
+        for (const row of txs) {
+            const raw = row.get({ plain: true });
+            const sign = raw.type === 'Credit' ? -1 : 1;
+            const entries: any[] = Array.isArray(raw.Entries) ? raw.Entries : [];
+
+            if (entries.length > 0) {
+                const seenCardsForTx = new Set<string>();
+                for (const entry of entries) {
+                    const cId = entry.credit_card_id;
+                    if (!cId) continue;
+                    if (!summary[cId]) summary[cId] = { total: 0, count: 0 };
+                    summary[cId].total += sign * Number(entry.amount ?? 0);
+                    if (!seenCardsForTx.has(cId)) {
+                        summary[cId].count += 1;
+                        seenCardsForTx.add(cId);
+                    }
+                }
+            } else if (raw.credit_card_id) {
+                const cId = raw.credit_card_id;
+                if (!summary[cId]) summary[cId] = { total: 0, count: 0 };
+                summary[cId].total += sign * Number(raw.amount ?? 0);
+                summary[cId].count += 1;
+            }
+        }
+
+        return summary;
+    }
     async getAllByProcessedIncomesId(
         processedIncomesId: string,
     ): Promise<Transactions[]> {

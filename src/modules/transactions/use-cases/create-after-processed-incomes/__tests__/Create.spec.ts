@@ -150,4 +150,45 @@ describe('CreateAfterProcessedIncomes (Create)', () => {
     const debitCalls = createUseCase.execute.mock.calls.filter((c) => c[0].type === 'Debit');
     expect(debitCalls).toHaveLength(0);
   });
+
+  it('não distribui saldo quando isPendingAllocation é true (aguardando escolha do destinatário)', async () => {
+    const createUseCase = { execute: jest.fn().mockResolvedValue(right(Result.ok<void>())) };
+    const pendingPI = ProcessedIncomes.create(
+      {
+        description: Description.create({ description: 'Transferência grupo' }).getValue(),
+        userId: Id.create(new UniqueEntityID(USER_ID)).getValue(),
+        year: Year.create({ year: 2026 }).getValue(),
+        month: Month.create({ month: 12 }).getValue(),
+        day: Day.create({ day: 10 }).getValue(),
+        totalIncomeProcessed: Balance.create({ balance: 300 }).getValue(),
+        processedAt: new Date(),
+        isReprocessed: false,
+        isSplitted: false,
+        shouldAddFixedExpenses: false,
+        isPendingAllocation: true,
+      },
+      new UniqueEntityID('pi-pending')
+    ).getValue();
+
+    const processedIncomesRepo = { getOnlyById: jest.fn().mockResolvedValue(pendingPI) };
+    const envelopesRepo = { getAll: jest.fn().mockResolvedValue(envelopes) };
+    const fixedExpensesRepo = { getAll: jest.fn().mockResolvedValue([]) };
+    const goalsRepo = { getAll: jest.fn().mockResolvedValue([]) };
+    const deleteAll = { execute: jest.fn() };
+    const transactionsRepo = {};
+
+    const useCase = new Create(
+      processedIncomesRepo as any,
+      createUseCase as any,
+      envelopesRepo as any,
+      fixedExpensesRepo as any,
+      goalsRepo as any,
+      deleteAll as any,
+      transactionsRepo as any
+    );
+
+    const result = await useCase.execute({ processedIncomesId: 'pi-pending' });
+    expect(result.isRight()).toBe(true);
+    expect(createUseCase.execute).not.toHaveBeenCalled();
+  });
 });

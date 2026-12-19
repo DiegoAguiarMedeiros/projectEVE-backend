@@ -11,6 +11,7 @@ export interface ProcessedIncomesDTO {
   processedAt: Date;
   isReprocessed: boolean;
   isSplitted: boolean;
+  isPendingAllocation?: boolean;
 }
 
 

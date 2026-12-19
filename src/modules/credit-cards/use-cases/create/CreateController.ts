@@ -27,6 +27,7 @@ export class CreateController extends BaseController {
       type: dto.type,
       closingDay: dto.closingDay,
       dueDay: dto.dueDay,
+      color: dto.color ?? null,
     }
 
     try {

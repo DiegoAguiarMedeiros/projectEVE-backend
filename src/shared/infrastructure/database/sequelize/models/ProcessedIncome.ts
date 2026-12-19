@@ -56,6 +56,10 @@ ProcessedIncome.init({
         type: DataTypes.BOOLEAN,
         defaultValue: true,
     },
+    is_pending_allocation: {
+        type: DataTypes.BOOLEAN,
+        defaultValue: false,
+    },
     aux_id: {
         type: DataTypes.UUID,
         allowNull: true,

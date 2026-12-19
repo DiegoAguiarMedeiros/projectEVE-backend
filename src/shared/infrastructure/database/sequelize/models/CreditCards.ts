@@ -48,6 +48,10 @@ CreditCards.init({
       max: 31,
     },
   },
+  color: {
+    type: DataTypes.STRING(20),
+    allowNull: true,
+  },
   user_id: {
     type: DataTypes.UUID,
     allowNull: false,

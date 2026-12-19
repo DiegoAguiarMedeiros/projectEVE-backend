@@ -69,6 +69,7 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
         type: cardType,
         closingDay,
         dueDay,
+        color: request.color ?? null,
         active: request.active,
       }, new UniqueEntityID());
 

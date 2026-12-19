@@ -9,6 +9,7 @@ export interface CreditCardDTO {
   type?: CardType;
   closingDay?: number | null;
   dueDay?: number | null;
+  color?: string | null;
   active: boolean;
   userId: string;
 }
@@ -19,7 +20,7 @@ export interface CreditCardUpdateFiledDTO extends Omit<
 > { }
 
 export interface CreditCardIdDTO extends Omit<
-  CreditCardDTO, 'name' | 'flag' | 'type' | 'closingDay' | 'dueDay' | 'active'
+  CreditCardDTO, 'name' | 'flag' | 'type' | 'closingDay' | 'dueDay' | 'color' | 'active'
 > { }
 
 export interface CreateDTO extends Omit<CreditCardDTO, 'id'> { }

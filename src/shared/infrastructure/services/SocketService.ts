@@ -71,6 +71,18 @@ const RESOURCE_QUERY_KEYS: Record<string, string[][]> = {
   users: [
     ['user'],
   ],
+  notifications: [
+    ['notifications'],
+    ['notifications-unread-count'],
+  ],
+  groups: [
+    ['groups'],
+    ['group-invitations'],
+    ['group-shares'],
+    ['group-transfers'],
+    ['notifications'],
+    ['notifications-unread-count'],
+  ],
 };
 
 function parseCookies(cookieHeader?: string): Record<string, string> {

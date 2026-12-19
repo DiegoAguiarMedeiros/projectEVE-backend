@@ -15,6 +15,7 @@ interface CreditCardProps {
   type?: CardType;
   closingDay?: number | null;
   dueDay?: number | null;
+  color?: string | null;
   active: boolean;
   userId: Id;
 }
@@ -44,6 +45,12 @@ export class CreditCard  extends AggregateRoot<CreditCardProps> {
   }
   public updateDueDay(dueDay: number | null): void {
     this.props.dueDay = dueDay;
+  }
+  get color(): string | null {
+    return this.props.color ?? null;
+  }
+  public updateColor(color: string | null): void {
+    this.props.color = color;
   }
   get active(): boolean {
     return this.props.active;

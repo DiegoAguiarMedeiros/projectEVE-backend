@@ -6,6 +6,9 @@ export interface Interface extends ICRUD<Transactions> {
     countAll?(id: string): Promise<number>;
     getAllByEnvelope(id: string, envelope: string, year: number, month: number, page?: number, pageSize?: number, orderBy?: string, order?: string, type?: TransactionsType): Promise<Transactions[]>
     countAllByEnvelope?(id: string, envelope: string, year: number, month: number, type?: TransactionsType): Promise<number>;
+    getAllByCard?(userId: string, cardId: string, year: number, month: number, page?: number, pageSize?: number, orderBy?: string, order?: string, type?: TransactionsType): Promise<Transactions[]>;
+    countAllByCard?(userId: string, cardId: string, year: number, month: number, type?: TransactionsType): Promise<number>;
+    getCardsMonthlySummary?(userId: string, year: number, month: number): Promise<Record<string, { total: number; count: number }>>;
     getAllByProcessedIncomesId(processedIncomesId: string): Promise<Transactions[]>
     getAllByDebtId(debtId: string): Promise<Transactions[]>
     updateStatus(id: string, status: TransactionsStatus): Promise<boolean>;

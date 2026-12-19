@@ -60,6 +60,16 @@ transactionsRouter.get('/envelope/:year/:month/:id',
   (req, res) => transactionController.getAllByEnvelope.execute(req, res)
 );
 
+transactionsRouter.get('/card/:year/:month/:id',
+  middleware.ensureAuthenticated(),
+  (req, res) => transactionController.getAllByCard.execute(req, res)
+);
+
+transactionsRouter.get('/cards-summary/:year/:month',
+  middleware.ensureAuthenticated(),
+  (req, res) => transactionController.getCardsSummary.execute(req, res)
+);
+
 /**
  * @swagger
  * /goals:

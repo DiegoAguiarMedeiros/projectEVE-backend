@@ -16,6 +16,7 @@ export class CreditCardMap implements Mapper<CreditCard> {
       type: CreditCard.type,
       closingDay: CreditCard.closingDay,
       dueDay: CreditCard.dueDay,
+      color: CreditCard.color,
       active: CreditCard.active,
       userId: CreditCard.userId.value,
     };
@@ -40,6 +41,7 @@ export class CreditCardMap implements Mapper<CreditCard> {
         type: raw.type ?? 'Credit',
         closingDay: raw.closing_day ?? null,
         dueDay: raw.due_day ?? null,
+        color: raw.color ?? null,
         userId: UserIdOrError.getValue(),
         active: raw.active,
       }, new UniqueEntityID(raw.id));
@@ -59,6 +61,7 @@ export class CreditCardMap implements Mapper<CreditCard> {
       type: CreditCard.type,
       closing_day: CreditCard.closingDay,
       due_day: CreditCard.dueDay,
+      color: CreditCard.color,
       active: CreditCard.active,
       user_id: CreditCard.userId.value,
     };

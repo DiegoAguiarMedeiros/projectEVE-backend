@@ -23,6 +23,7 @@ export class ProcessedIncomesMap implements Mapper<ProcessedIncomes> {
       totalIncomeProcessed: income.totalIncomeProcessed.value,
       isReprocessed: income.isReprocessed,
       isSplitted: income.isSplitted,
+      isPendingAllocation: income.isPendingAllocation,
       processedAt: income.processedAt,
       auxId: income.auxId?.value,
       envelopeId: income.envelopeId?.value,
@@ -68,6 +69,7 @@ export class ProcessedIncomesMap implements Mapper<ProcessedIncomes> {
         isReprocessed: raw.is_reprocessed,
         isSplitted: raw.is_splitted,
         shouldAddFixedExpenses: raw.should_add_fixed_expenses ?? true,
+        isPendingAllocation: raw.is_pending_allocation ?? false,
       }, new UniqueEntityID(raw.id));
 
     debtOrError.isFailure ? console.error(debtOrError.getErrorValue()) : '';
@@ -88,6 +90,7 @@ export class ProcessedIncomesMap implements Mapper<ProcessedIncomes> {
       is_reprocessed: processdIncome.isReprocessed,
       is_splitted: processdIncome.isSplitted,
       should_add_fixed_expenses: processdIncome.shouldAddFixedExpenses,
+      is_pending_allocation: processdIncome.isPendingAllocation,
       envelope_id: processdIncome.envelopeId?.value ?? null,
     };
   }

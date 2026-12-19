@@ -62,6 +62,7 @@ export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>
 
             if (data.fieldUpdate.name) creditCard.updateName(name)
             if (data.fieldUpdate.flag) creditCard.updateFlag(flag)
+            if (data.fieldUpdate.color !== undefined) creditCard.updateColor(data.fieldUpdate.color ?? null)
 
             let effectiveType: CardType = creditCard.type;
             if (data.fieldUpdate.type !== undefined) {

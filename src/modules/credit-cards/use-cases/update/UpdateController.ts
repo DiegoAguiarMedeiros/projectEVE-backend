@@ -27,6 +27,7 @@ export class UpdateController extends BaseController {
                 type: req.body.type,
                 closingDay: req.body.closingDay,
                 dueDay: req.body.dueDay,
+                color: req.body.color,
                 active: req.body.active,
             }
         }

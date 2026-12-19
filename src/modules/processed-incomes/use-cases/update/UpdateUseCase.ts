@@ -68,6 +68,13 @@ export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>
                 }
             }
 
+            if (processedIncome.isSplitted) {
+                processedIncome.updateEnvelopeId(undefined);
+                processedIncome.updateIsPendingAllocation(false);
+            } else if (processedIncome.envelopeId) {
+                processedIncome.updateIsPendingAllocation(false);
+            }
+
             processedIncome.updateIsReprocessed(data.fieldUpdate.isReprocessed)
 
             processedIncome.update();

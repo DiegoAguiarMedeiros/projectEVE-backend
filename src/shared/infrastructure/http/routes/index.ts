@@ -11,6 +11,8 @@ import { debtsRouter } from '../../../../modules/debts/infra/http/routes';
 import { transactionsRouter } from '../../../../modules/transactions/infra/http/routes';
 import { graphRouter } from '../../../../modules/graph/infra/http/routes';
 import { adminRouter } from '../../../../modules/admin/infra/http/routes/adminRouter';
+import { notificationsRouter } from '../../../../modules/notifications/infra/http/routes';
+import { groupsRouter } from '../../../../modules/groups/infra/http/routes';
 
 const Router = express.Router();
 
@@ -26,5 +28,7 @@ Router.use('/goals', goalsRouter);
 Router.use('/transactions', transactionsRouter);
 Router.use('/graph', graphRouter);
 Router.use('/admin', adminRouter);
+Router.use('/notifications', notificationsRouter);
+Router.use('/groups', groupsRouter);
 
 export { Router }
