@@ -287,7 +287,7 @@ export class Repository implements Interface {
                             credit_card_id: cardId,
                             payment_method: creditCardMethod,
                         },
-                        Sequelize.literal(`EXISTS (SELECT 1 FROM transaction_entries te WHERE te.transaction_id = "Transactions"."id" AND COALESCE(te.credit_card_id, CASE WHEN te.payment_method IS NULL THEN "Transactions"."credit_card_id" ELSE NULL END) = ${safeCardId} AND COALESCE(te.payment_method, "Transactions"."payment_method") = ${safeCreditCardMethod})`),
+                        Sequelize.literal(`EXISTS (SELECT 1 FROM transaction_entries te WHERE te.transaction_id = "Transactions"."id" AND (te.credit_card_id = ${safeCardId} OR (te.credit_card_id IS NULL AND te.payment_method IS NULL AND "Transactions"."credit_card_id" = ${safeCardId})) AND (te.payment_method = ${safeCreditCardMethod} OR (te.payment_method IS NULL AND "Transactions"."payment_method" = ${safeCreditCardMethod})))`),
                     ],
                 },
             ],
