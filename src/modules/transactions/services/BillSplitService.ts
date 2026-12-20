@@ -171,14 +171,10 @@ export class BillSplitService {
         referenceMonth
       );
 
-      const participantDescription = ownerName
-        ? `${description} (${ownerName})`
-        : description;
-
       const participantTxResult = await createTransactionUseCase.execute({
         userId: split.participantUserId,
         envelopeId: participantEnvelope.id,
-        description: participantDescription,
+        description,
         amount: splitAmount,
         date,
         referenceYear,
@@ -506,8 +502,16 @@ export class BillSplitService {
       }
       const participantInfo = byParticipantTx.get(dto.id);
       if (participantInfo) {
+        const suffix = participantInfo.ownerName
+          ? ` (${participantInfo.ownerName})`
+          : '';
+        const cleanDescription =
+          suffix && dto.description.endsWith(suffix)
+            ? dto.description.slice(0, -suffix.length)
+            : dto.description;
         return {
           ...dto,
+          description: cleanDescription,
           splitInfo: participantInfo,
         };
       }
