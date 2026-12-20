@@ -6,6 +6,7 @@ import { Transactions, TransactionsType } from "../../domain";
 import { TransactionsDTO } from "../../dtos";
 import { TransactionsMap as Mapper } from "../../mappers";
 import { Interface as ITransactionsRepo } from "../../repos/Interface";
+import { billSplitService } from "../../services/BillSplitService";
 import { GetAllByCardUseCase } from "./GetAllByCardUseCase";
 
 export class GetAllByCardController extends BaseController {
@@ -52,12 +53,14 @@ export class GetAllByCardController extends BaseController {
         return this.fail(res, message);
       } else {
         const data: PaginationDTO<Transactions> = result.value.getValue();
+        const mapped = data.data.map((item: any) => Mapper.toDTO(item));
+        const enriched = await billSplitService.enrichTransactionsWithSplitInfo(mapped);
         return this.ok<PaginationDTO<TransactionsDTO>>(res, {
           currentPage: data.currentPage,
           pageSize: data.pageSize,
           totalItems: data.totalItems,
           totalPages: data.totalPages,
-          data: data.data.map((item: any) => Mapper.toDTO(item)),
+          data: enriched,
         });
       }
     } catch (err) {
