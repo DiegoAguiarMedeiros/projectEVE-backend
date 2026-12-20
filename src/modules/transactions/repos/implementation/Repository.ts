@@ -268,6 +268,8 @@ export class Repository implements Interface {
 
     private buildCardWhereClause(cardId: string, year: number, month: number, type?: string): any {
         const safeCardId = this.models.sequelize.escape(cardId);
+        const creditCardMethod = "envelope.transaction.payment_method.CreditCard";
+        const safeCreditCardMethod = this.models.sequelize.escape(creditCardMethod);
         const whereClause: any = {
             reference_year: year,
             reference_month: month,
@@ -281,8 +283,11 @@ export class Repository implements Interface {
                 },
                 {
                     [Op.or]: [
-                        { credit_card_id: cardId },
-                        Sequelize.literal(`EXISTS (SELECT 1 FROM transaction_entries te WHERE te.transaction_id = "Transactions"."id" AND te.credit_card_id = ${safeCardId})`),
+                        {
+                            credit_card_id: cardId,
+                            payment_method: creditCardMethod,
+                        },
+                        Sequelize.literal(`EXISTS (SELECT 1 FROM transaction_entries te WHERE te.transaction_id = "Transactions"."id" AND COALESCE(te.credit_card_id, CASE WHEN te.payment_method IS NULL THEN "Transactions"."credit_card_id" ELSE NULL END) = ${safeCardId} AND COALESCE(te.payment_method, "Transactions"."payment_method") = ${safeCreditCardMethod})`),
                     ],
                 },
             ],
@@ -399,6 +404,7 @@ export class Repository implements Interface {
         });
 
         const summary: Record<string, { total: number; count: number }> = {};
+        const creditCardMethod = "envelope.transaction.payment_method.CreditCard";
 
         for (const row of txs) {
             const raw = row.get({ plain: true });
@@ -408,8 +414,11 @@ export class Repository implements Interface {
             if (entries.length > 0) {
                 const seenCardsForTx = new Set<string>();
                 for (const entry of entries) {
-                    const cId = entry.credit_card_id;
-                    if (!cId) continue;
+                    const entryMethod = entry.payment_method ?? raw.payment_method;
+                    const cId =
+                        entry.credit_card_id ??
+                        (!entry.payment_method ? raw.credit_card_id : null);
+                    if (!cId || entryMethod !== creditCardMethod) continue;
                     if (!summary[cId]) summary[cId] = { total: 0, count: 0 };
                     summary[cId].total += sign * Number(entry.amount ?? 0);
                     if (!seenCardsForTx.has(cId)) {
@@ -417,12 +426,16 @@ export class Repository implements Interface {
                         seenCardsForTx.add(cId);
                     }
                 }
-            } else if (raw.credit_card_id) {
+            } else if (raw.credit_card_id && raw.payment_method === creditCardMethod) {
                 const cId = raw.credit_card_id;
                 if (!summary[cId]) summary[cId] = { total: 0, count: 0 };
                 summary[cId].total += sign * Number(raw.amount ?? 0);
                 summary[cId].count += 1;
             }
+        }
+
+        for (const cId of Object.keys(summary)) {
+            summary[cId].total = Math.round(summary[cId].total * 100) / 100;
         }
 
         return summary;
