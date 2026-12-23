@@ -4,16 +4,15 @@ import {
   Group,
   GroupMember,
   GroupMemberStatus,
-  GroupShare,
   GroupTransfer,
-  SharedResourceType,
 } from '../../domain';
+import { GroupSplitTransactionDTO } from '../../dtos';
 import {
   GroupMap,
   GroupMemberMap,
-  GroupShareMap,
   GroupTransferMap,
 } from '../../mappers';
+import { Money } from '../../../../shared/domain/Money';
 import { IGroupsRepository } from '../Interface';
 
 export class Repository implements IGroupsRepository {
@@ -73,7 +72,7 @@ export class Repository implements IGroupsRepository {
         status: { [Op.in]: ['accepted', 'pending'] },
       },
       include: [
-        { model: this.models.Users, as: 'User', attributes: ['id', 'name', 'email'] },
+        { model: this.models.Users, as: 'User', attributes: ['id', 'name', 'email', 'avatar'] },
         { model: this.models.Users, as: 'InvitedBy', attributes: ['id', 'name'] },
       ],
       order: [
@@ -119,7 +118,7 @@ export class Repository implements IGroupsRepository {
     const row = await this.models.GroupMembers.findOne({
       where: { group_id: groupId, user_id: userId },
       include: [
-        { model: this.models.Users, as: 'User', attributes: ['id', 'name', 'email'] },
+        { model: this.models.Users, as: 'User', attributes: ['id', 'name', 'email', 'avatar'] },
         { model: this.models.Users, as: 'InvitedBy', attributes: ['id', 'name'] },
         { model: this.models.Groups, as: 'Group', attributes: ['id', 'name', 'description'] },
       ],
@@ -133,7 +132,7 @@ export class Repository implements IGroupsRepository {
     const row = await this.models.GroupMembers.findOne({
       where: { id: memberId },
       include: [
-        { model: this.models.Users, as: 'User', attributes: ['id', 'name', 'email'] },
+        { model: this.models.Users, as: 'User', attributes: ['id', 'name', 'email', 'avatar'] },
         { model: this.models.Users, as: 'InvitedBy', attributes: ['id', 'name'] },
         { model: this.models.Groups, as: 'Group', attributes: ['id', 'name', 'description'] },
       ],
@@ -150,7 +149,7 @@ export class Repository implements IGroupsRepository {
         status: { [Op.in]: ['accepted', 'pending'] },
       },
       include: [
-        { model: this.models.Users, as: 'User', attributes: ['id', 'name', 'email'] },
+        { model: this.models.Users, as: 'User', attributes: ['id', 'name', 'email', 'avatar'] },
         { model: this.models.Users, as: 'InvitedBy', attributes: ['id', 'name'] },
       ],
       order: [
@@ -167,7 +166,7 @@ export class Repository implements IGroupsRepository {
     const rows = await this.models.GroupMembers.findAll({
       where: { user_id: userId, status: 'pending' },
       include: [
-        { model: this.models.Users, as: 'User', attributes: ['id', 'name', 'email'] },
+        { model: this.models.Users, as: 'User', attributes: ['id', 'name', 'email', 'avatar'] },
         { model: this.models.Users, as: 'InvitedBy', attributes: ['id', 'name'] },
         { model: this.models.Groups, as: 'Group', attributes: ['id', 'name', 'description'] },
       ],
@@ -230,113 +229,69 @@ export class Repository implements IGroupsRepository {
     return deleted > 0;
   }
 
-  async createShare(share: GroupShare): Promise<void> {
-    const rawData = GroupShareMap.toPersistence(share);
-    await this.models.GroupShares.create(rawData);
-  }
-
-  async getShareById(shareId: string): Promise<GroupShare | null> {
-    const row = await this.models.GroupShares.findOne({
-      where: { id: shareId },
-      include: [
-        { model: this.models.Users, as: 'OwnerUser', attributes: ['id', 'name', 'email'] },
-        { model: this.models.Users, as: 'TargetUser', attributes: ['id', 'name', 'email'] },
-        { model: this.models.Groups, as: 'Group', attributes: ['id', 'name'] },
-      ],
-    });
-    if (!row) return null;
-    const plain = typeof row.get === 'function' ? row.get({ plain: true }) : row;
-    return GroupShareMap.toDomain(plain);
-  }
-
-  async getSharesForGroup(groupId: string): Promise<GroupShare[]> {
-    const rows = await this.models.GroupShares.findAll({
+  async getSplitsForGroup(groupId: string): Promise<GroupSplitTransactionDTO[]> {
+    const rows = await this.models.TransactionSplits.findAll({
       where: { group_id: groupId },
       include: [
-        { model: this.models.Users, as: 'OwnerUser', attributes: ['id', 'name', 'email'] },
-        { model: this.models.Users, as: 'TargetUser', attributes: ['id', 'name', 'email'] },
-        { model: this.models.Groups, as: 'Group', attributes: ['id', 'name'] },
+        { model: this.models.Users, as: 'OwnerUser', attributes: ['id', 'name', 'email', 'avatar'] },
+        { model: this.models.Users, as: 'ParticipantUser', attributes: ['id', 'name', 'email', 'avatar'] },
+        {
+          model: this.models.Transactions,
+          as: 'OwnerTransaction',
+          attributes: ['id', 'description', 'amount', 'date', 'reference_year', 'reference_month', 'created_at'],
+        },
+        { model: this.models.Envelopes, as: 'OwnerEnvelope', attributes: ['id', 'name', 'color'] },
       ],
       order: [['created_at', 'DESC']],
     });
-    return rows.map((r: any) =>
-      GroupShareMap.toDomain(typeof r.get === 'function' ? r.get({ plain: true }) : r)
+
+    const grouped = new Map<string, GroupSplitTransactionDTO>();
+
+    for (const row of rows) {
+      const plain = typeof row.get === 'function' ? row.get({ plain: true }) : row;
+      const ownerTxId = plain.owner_transaction_id;
+      const ownerTx = plain.OwnerTransaction;
+      const ownerUser = plain.OwnerUser;
+      const participantUser = plain.ParticipantUser;
+      const ownerEnvelope = plain.OwnerEnvelope;
+
+      if (!grouped.has(ownerTxId)) {
+        const txDate = ownerTx?.date ? new Date(ownerTx.date) : new Date(plain.created_at);
+        grouped.set(ownerTxId, {
+          ownerTransactionId: ownerTxId,
+          groupId: plain.group_id,
+          description: ownerTx?.description ?? '',
+          totalAmount: Money.round(Number(ownerTx?.amount ?? 0)),
+          date: txDate,
+          referenceYear: ownerTx?.reference_year ?? txDate.getFullYear(),
+          referenceMonth: ownerTx?.reference_month ?? txDate.getMonth() + 1,
+          envelopeName: ownerEnvelope?.name,
+          envelopeColor: ownerEnvelope?.color,
+          ownerUserId: plain.owner_user_id,
+          ownerName: ownerUser?.name ?? '',
+          ownerEmail: ownerUser?.email,
+          ownerAvatar: ownerUser?.avatar ?? null,
+          participants: [],
+          createdAt: ownerTx?.created_at ? new Date(ownerTx.created_at) : new Date(plain.created_at),
+        });
+      }
+
+      grouped.get(ownerTxId)!.participants.push({
+        id: plain.id,
+        participantUserId: plain.participant_user_id,
+        participantName: participantUser?.name ?? '',
+        participantEmail: participantUser?.email,
+        participantAvatar: participantUser?.avatar ?? null,
+        amount: Money.round(Number(plain.amount)),
+        percentage: plain.percentage != null ? Number(plain.percentage) : null,
+        status: plain.status,
+        paidAt: plain.paid_at ? new Date(plain.paid_at) : null,
+      });
+    }
+
+    return Array.from(grouped.values()).sort(
+      (a, b) => b.date.getTime() - a.date.getTime() || b.createdAt.getTime() - a.createdAt.getTime()
     );
-  }
-
-  async getSharesByOwnerAndResource(
-    ownerUserId: string,
-    resourceType: SharedResourceType,
-    resourceId: string
-  ): Promise<GroupShare[]> {
-    const rows = await this.models.GroupShares.findAll({
-      where: {
-        owner_user_id: ownerUserId,
-        resource_type: resourceType,
-        resource_id: resourceId,
-      },
-      include: [
-        { model: this.models.Users, as: 'OwnerUser', attributes: ['id', 'name', 'email'] },
-        { model: this.models.Users, as: 'TargetUser', attributes: ['id', 'name', 'email'] },
-        { model: this.models.Groups, as: 'Group', attributes: ['id', 'name'] },
-      ],
-      order: [['created_at', 'DESC']],
-    });
-    return rows.map((r: any) =>
-      GroupShareMap.toDomain(typeof r.get === 'function' ? r.get({ plain: true }) : r)
-    );
-  }
-
-  async findExistingShare(
-    groupId: string,
-    ownerUserId: string,
-    resourceType: SharedResourceType,
-    resourceId: string,
-    targetUserId: string | null
-  ): Promise<GroupShare | null> {
-    const row = await this.models.GroupShares.findOne({
-      where: {
-        group_id: groupId,
-        owner_user_id: ownerUserId,
-        resource_type: resourceType,
-        resource_id: resourceId,
-        target_user_id: targetUserId,
-      },
-      raw: true,
-    });
-    return row ? GroupShareMap.toDomain(row) : null;
-  }
-
-  async deleteSharesForResourceInGroup(
-    groupId: string,
-    ownerUserId: string,
-    resourceType: SharedResourceType,
-    resourceId: string
-  ): Promise<number> {
-    return this.models.GroupShares.destroy({
-      where: {
-        group_id: groupId,
-        owner_user_id: ownerUserId,
-        resource_type: resourceType,
-        resource_id: resourceId,
-      },
-    });
-  }
-
-  async deleteShare(shareId: string): Promise<boolean> {
-    const deleted = await this.models.GroupShares.destroy({
-      where: { id: shareId },
-    });
-    return deleted > 0;
-  }
-
-  async deleteSharesForMemberInGroup(groupId: string, userId: string): Promise<number> {
-    return this.models.GroupShares.destroy({
-      where: {
-        group_id: groupId,
-        [Op.or]: [{ owner_user_id: userId }, { target_user_id: userId }],
-      },
-    });
   }
 
   async createTransfer(transfer: GroupTransfer): Promise<void> {
@@ -351,8 +306,8 @@ export class Repository implements IGroupsRepository {
         [Op.or]: [{ from_user_id: userId }, { to_user_id: userId }],
       },
       include: [
-        { model: this.models.Users, as: 'FromUser', attributes: ['id', 'name', 'email'] },
-        { model: this.models.Users, as: 'ToUser', attributes: ['id', 'name', 'email'] },
+        { model: this.models.Users, as: 'FromUser', attributes: ['id', 'name', 'email', 'avatar'] },
+        { model: this.models.Users, as: 'ToUser', attributes: ['id', 'name', 'email', 'avatar'] },
         { model: this.models.Envelopes, as: 'FromEnvelope', attributes: ['id', 'name'] },
       ],
       order: [['created_at', 'DESC']],

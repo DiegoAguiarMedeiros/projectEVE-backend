@@ -78,13 +78,18 @@ describe('ReprocessMonthUseCase', () => {
     );
   });
 
-  it('deve retornar EnvelopesNotDistributed quando a soma das porcentagens não é 100', async () => {
+  it('deve permitir reprocessar mesmo quando a soma das porcentagens dos envelopes é menor que 100', async () => {
     envelopesRepo.getAll.mockResolvedValue([
       { id: new UniqueEntityID('env-1'), name: { value: 'Saúde' }, percentage: { value: 50 } },
+      { id: new UniqueEntityID('env-goals'), name: { value: 'goals' }, percentage: { value: 0 } },
     ]);
+    incomesRepo.getAll.mockResolvedValue([makeIncome()]);
+    processedIncomesRepo.getAllByYearMonth.mockResolvedValue([]);
+    processedIncomesRepo.create.mockResolvedValue(undefined);
+
     const result = await useCase.execute({ userId: 'user-uuid', year: 2026, month: 12 });
-    expect(result.isLeft()).toBe(true);
-    expect(result.value).toBeInstanceOf(ReprocessMonthErrors.EnvelopesNotDistributed);
+    expect(result.isRight()).toBe(true);
+    expect(processedIncomesRepo.create).toHaveBeenCalledTimes(1);
   });
 
   it('deve retornar NoIncomesFound quando usuário não tem rendas cadastradas', async () => {

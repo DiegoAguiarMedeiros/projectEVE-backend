@@ -10,10 +10,7 @@ import {
   inviteMemberController,
   respondInvitationController,
   removeMemberController,
-  shareItemController,
-  getGroupSharesController,
-  getResourceSharesController,
-  unshareItemController,
+  getGroupSplitsController,
   transferGroupFundsController,
   getGroupTransfersController,
 } from '../controller';
@@ -27,10 +24,6 @@ groupsRouter.get('/invitations', middleware.ensureAuthenticated(), (req, res) =>
 
 groupsRouter.post('/invitations/:memberId/respond', middleware.ensureAuthenticated(), (req, res) =>
   respondInvitationController.execute(req, res)
-);
-
-groupsRouter.get('/shares/by-resource', middleware.ensureAuthenticated(), (req, res) =>
-  getResourceSharesController.execute(req, res)
 );
 
 // Groups CRUD
@@ -65,17 +58,9 @@ groupsRouter.delete(
   (req, res) => removeMemberController.execute(req, res)
 );
 
-// Shares
-groupsRouter.post('/:groupId/shares', middleware.ensureAuthenticated(), (req, res) =>
-  shareItemController.execute(req, res)
-);
-
-groupsRouter.get('/:groupId/shares', middleware.ensureAuthenticated(), (req, res) =>
-  getGroupSharesController.execute(req, res)
-);
-
-groupsRouter.delete('/:groupId/shares/:shareId', middleware.ensureAuthenticated(), (req, res) =>
-  unshareItemController.execute(req, res)
+// Split Transactions
+groupsRouter.get('/:groupId/splits', middleware.ensureAuthenticated(), (req, res) =>
+  getGroupSplitsController.execute(req, res)
 );
 
 // Fund Transfers

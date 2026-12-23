@@ -1,6 +1,7 @@
 
 import { UpdateDTO } from "../../dtos";
 import { Percentage } from "../../../../shared/domain/Percentage";
+import { Balance } from "../../../../shared/domain/Balance";
 import { Money } from "../../../../shared/domain/Money";
 import { Interface as IEnvelopeRepo } from "../../repos/Interface";
 import { Interface as IFixedExpenseRepo } from "../../../fixed-expenses/repos/Interface";
@@ -34,10 +35,28 @@ export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>
                 ) as UpdateResponse;
             }
 
-            const colorOrError = Color.create({ color: data.fieldUpdate.color });
-            const percentageOrError = Percentage.create({ percentage: data.fieldUpdate.percentage });
+            const nextAllocationType =
+                data.fieldUpdate.allocationType === 'fixed'
+                    ? 'fixed'
+                    : data.fieldUpdate.allocationType === 'percentage'
+                        ? 'percentage'
+                        : envelope.allocationType;
 
-            const dtoResult = Result.combine([colorOrError, percentageOrError]);
+            const colorOrError = Color.create({ color: data.fieldUpdate.color });
+            const percentageOrError = Percentage.create({
+                percentage: nextAllocationType === 'fixed' ? 0 : (data.fieldUpdate.percentage ?? envelope.percentage.value),
+            });
+            const fixedAmountOrError =
+                nextAllocationType === 'fixed' && envelope.name.value !== 'debts'
+                    ? Balance.create({ balance: data.fieldUpdate.fixedAmount ?? envelope.fixedAmount?.value ?? 0 })
+                    : null;
+
+            const resultsToCombine: Result<any>[] = [colorOrError, percentageOrError];
+            if (fixedAmountOrError) {
+                resultsToCombine.push(fixedAmountOrError);
+            }
+
+            const dtoResult = Result.combine(resultsToCombine);
 
             if (dtoResult.isFailure) {
                 return left(Result.fail<void>(dtoResult.getErrorValue())) as UpdateResponse;
@@ -48,31 +67,26 @@ export class UpdateUseCase implements UseCase<UpdateDTO, Promise<UpdateResponse>
 
             envelope.updateColor(color);
             if (envelope.name.value !== 'debts') {
-                const currentTotal = await this.repo.getTotalPercentage(
-                    data.request.userId.toString(),
-                    data.request.id.toString()
-                );
-                const totalWithNew = Money.round(Money.addPercentages(currentTotal, percentage.value));
-                if (Money.compare(totalWithNew, 100) > 0) {
-                    return left(
-                        new UpdateErrors.ExceedsTotalPercentageError(totalWithNew)
-                    ) as UpdateResponse;
+                if (nextAllocationType === 'fixed') {
+                    envelope.updateAllocationType('fixed');
+                    envelope.updateFixedAmount(fixedAmountOrError!.getValue());
+                    envelope.updatePercentage(percentage);
+                } else {
+                    const currentTotal = await this.repo.getTotalPercentage(
+                        data.request.userId.toString(),
+                        data.request.id.toString()
+                    );
+                    const totalWithNew = Money.round(Money.addPercentages(currentTotal, percentage.value));
+                    if (Money.compare(totalWithNew, 100) > 0) {
+                        return left(
+                            new UpdateErrors.ExceedsTotalPercentageError(totalWithNew)
+                        ) as UpdateResponse;
+                    }
+
+                    envelope.updateAllocationType('percentage');
+                    envelope.updateFixedAmount(undefined);
+                    envelope.updatePercentage(percentage);
                 }
-
-                // const totalFixedExpenses = await this.fixedExpenseRepo.getTotalByEnvelope(data.request.id.toString());
-                // if (totalFixedExpenses > 0) {
-                //     const totalIncome = await this.incomeRepo.getTotal(data.request.userId.toString());
-                //     if (totalIncome > 0) {
-                //         const minPercentage = (totalFixedExpenses / totalIncome) * 100;
-                //         if (percentage.value < minPercentage) {
-                //             return left(
-                //                 new UpdateErrors.BelowMinimumPercentageError(minPercentage)
-                //             ) as UpdateResponse;
-                //         }
-                //     }
-                // }
-
-                envelope.updatePercentage(percentage);
             }
 
             const update = await this.repo.update(data.request.id.toString(), envelope);

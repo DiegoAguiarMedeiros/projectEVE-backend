@@ -95,6 +95,18 @@ describe('CreateProcessedIncomeUseCase', () => {
       expect(repo.create).toHaveBeenCalledTimes(1);
     });
 
+    it('deve criar processed income dividido com sucesso mesmo quando soma dos envelopes é menor que 100%', async () => {
+      envelopesRepo.getAll.mockResolvedValue([
+        { percentage: { value: 40 } },
+        { percentage: { value: 20 } },
+      ]);
+      repo.getAllByYearMonth.mockResolvedValue([]);
+      repo.create.mockResolvedValue(undefined);
+      const result = await useCase.execute(makeRequest({ isSplitted: true }));
+      expect(result.isRight()).toBe(true);
+      expect(repo.create).toHaveBeenCalledTimes(1);
+    });
+
     it('deve definir shouldAddFixedExpenses=false quando já há processamento no mês', async () => {
       const existingWithFixed = { shouldAddFixedExpenses: true };
       repo.getAllByYearMonth.mockResolvedValue([existingWithFixed]);

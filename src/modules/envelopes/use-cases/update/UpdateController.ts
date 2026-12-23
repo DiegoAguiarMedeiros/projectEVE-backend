@@ -24,6 +24,8 @@ export class UpdateController extends BaseController {
                 name: req.body.name,
                 color: req.body.color,
                 percentage: req.body.percentage,
+                allocationType: req.body.allocationType,
+                fixedAmount: req.body.fixedAmount,
             }
         }
 

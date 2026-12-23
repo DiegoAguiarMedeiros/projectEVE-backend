@@ -25,6 +25,8 @@ export class CreateController extends BaseController {
       color: req.body.color || "#1877F2",
       order: req.body.order ?? 99,
       percentage: req.body.percentage ?? 0,
+      allocationType: req.body.allocationType === 'fixed' ? 'fixed' : 'percentage',
+      fixedAmount: req.body.fixedAmount ?? null,
     }
 
     try {

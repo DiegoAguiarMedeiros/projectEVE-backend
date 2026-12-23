@@ -208,26 +208,80 @@ export class Create implements UseCase<CreateDTO, Promise<Response>> {
         }
 
         const otherEnvelopes = envelopes.filter((e) => e.name.value !== 'debts');
-        const remainingIncome = Math.max(
+        let availableIncome = Math.max(
           0,
           Money.subtract(totalIncome, debtAmountForMonth)
         );
 
-        // Distribui remainingIncome em centavos usando o método do maior resto
-        // para garantir que a soma das parcelas seja exatamente igual à renda restante.
-        const allocatedAmounts = Money.distributeByPercentages(
-          remainingIncome,
-          otherEnvelopes.map((e) => ({
-            id: e.id.toString(),
-            percentage: e.percentage.value,
-          }))
+        // Envelopes configurados com valor fixo recebem no máximo o valor fixo no mês,
+        // descontando o que já foi creditado por processamentos anteriores no mesmo mês.
+        const fixedAllocatedAmounts = new Map<string, number>();
+        const fixedEnvelopes = otherEnvelopes.filter(
+          (e) => e.allocationType === 'fixed' && (e.fixedAmount?.value ?? 0) > 0
+        );
+
+        for (const fixedEnv of fixedEnvelopes) {
+          if (availableIncome <= 0) break;
+          const alreadyCredited = this.transactionsRepo.getMonthlyProcessedCreditsByEnvelope
+            ? await this.transactionsRepo.getMonthlyProcessedCreditsByEnvelope(
+                fixedEnv.id.toString(),
+                year,
+                month
+              )
+            : 0;
+          const remainingFixedNeeded = Math.max(
+            0,
+            Money.subtract(fixedEnv.fixedAmount!.value, alreadyCredited)
+          );
+          const fixedGrant = Money.round(Math.min(availableIncome, remainingFixedNeeded));
+          if (fixedGrant > 0) {
+            fixedAllocatedAmounts.set(fixedEnv.id.toString(), fixedGrant);
+            availableIncome = Math.max(0, Money.subtract(availableIncome, fixedGrant));
+          }
+        }
+
+        const totalAllocatedPercentage = Money.sumPercentages(
+          envelopes.map((e) =>
+            e.name.value !== 'debts' && e.allocationType === 'fixed'
+              ? 0
+              : e.percentage.value
+          )
+        );
+        const unallocatedPercentage = Math.max(
+          0,
+          Money.subtractPercentages(100, totalAllocatedPercentage)
+        );
+
+        // Distribui availableIncome em centavos usando o método do maior resto
+        // entre os envelopes por porcentagem. Caso não somem 100%, o restante vai para metas (goals).
+        const percentageTargets = otherEnvelopes
+          .filter((e) => e.allocationType !== 'fixed' || e.name.value === 'goals')
+          .map((e) => {
+            const basePct = e.allocationType === 'fixed' ? 0 : e.percentage.value;
+            const effectivePct =
+              e.name.value === 'goals' && unallocatedPercentage > 0
+                ? Money.addPercentages(basePct, unallocatedPercentage)
+                : basePct;
+            return {
+              id: e.id.toString(),
+              percentage: effectivePct,
+            };
+          });
+
+        const percentageAllocatedAmounts = Money.distributeByPercentages(
+          availableIncome,
+          percentageTargets
         );
 
         envelopes.forEach(envelope => {
           const isDebts = envelope.name.value === 'debts';
+          const envelopeIdStr = envelope.id.toString();
           const envelopeAmount = isDebts
             ? debtAmountForMonth
-            : (allocatedAmounts.get(envelope.id.toString()) ?? 0);
+            : Money.add(
+                fixedAllocatedAmounts.get(envelopeIdStr) ?? 0,
+                percentageAllocatedAmounts.get(envelopeIdStr) ?? 0
+              );
 
           if (envelopeAmount > 0) {
             creditPromises.push(

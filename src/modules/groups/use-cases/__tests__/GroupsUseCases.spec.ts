@@ -13,7 +13,7 @@ import { IGroupsRepository } from '../../repos/Interface';
 import { GroupErrors } from '../GroupErrors';
 import { CreateGroupUseCase } from '../create-group';
 import { InviteMemberUseCase, RespondInvitationUseCase } from '../members';
-import { ResourceResolver, ShareItemUseCase } from '../shares';
+import { GetGroupSplitsUseCase } from '../splits';
 import { TransferGroupFundsUseCase } from '../transfers';
 
 const makeGroupsRepo = (): jest.Mocked<IGroupsRepository> => ({
@@ -29,14 +29,7 @@ const makeGroupsRepo = (): jest.Mocked<IGroupsRepository> => ({
   upsertMemberInvite: jest.fn(),
   updateMemberStatus: jest.fn().mockResolvedValue(true),
   removeMember: jest.fn().mockResolvedValue(true),
-  createShare: jest.fn().mockResolvedValue(undefined),
-  getShareById: jest.fn(),
-  getSharesForGroup: jest.fn().mockResolvedValue([]),
-  getSharesByOwnerAndResource: jest.fn().mockResolvedValue([]),
-  findExistingShare: jest.fn().mockResolvedValue(null),
-  deleteSharesForResourceInGroup: jest.fn().mockResolvedValue(0),
-  deleteShare: jest.fn().mockResolvedValue(true),
-  deleteSharesForMemberInGroup: jest.fn().mockResolvedValue(0),
+  getSplitsForGroup: jest.fn().mockResolvedValue([]),
   createTransfer: jest.fn().mockResolvedValue(undefined),
   getTransfersForGroupAndUser: jest.fn().mockResolvedValue([]),
 });
@@ -199,68 +192,61 @@ describe('Groups Module Use Cases', () => {
     });
   });
 
-  describe('ShareItemUseCase', () => {
-    it('shares an envelope with all group members or specific member and sends notifications', async () => {
+  describe('GetGroupSplitsUseCase', () => {
+    it('returns split transactions for an accepted group member', async () => {
       const repo = makeGroupsRepo();
-      repo.getGroupById.mockResolvedValue(makeGroup('group-1', 'user-a'));
-      repo.getGroupMembers.mockResolvedValue([
-        makeMember('m-1', 'group-1', 'user-a', 'accepted', 'owner', 'Alice'),
-        makeMember('m-2', 'group-1', 'user-b', 'accepted', 'member', 'Bruno'),
-        makeMember('m-3', 'group-1', 'user-c', 'accepted', 'member', 'Carla'),
+      repo.getMember.mockResolvedValue(
+        makeMember('m-1', 'group-1', 'user-a', 'accepted', 'owner', 'Alice')
+      );
+      repo.getSplitsForGroup.mockResolvedValue([
+        {
+          ownerTransactionId: 'tx-1',
+          groupId: 'group-1',
+          description: 'Jantar',
+          totalAmount: 200,
+          date: new Date('2026-12-20T12:00:00Z'),
+          referenceYear: 2026,
+          referenceMonth: 12,
+          envelopeName: 'Alimentação',
+          envelopeColor: '#1877F2',
+          ownerUserId: 'user-a',
+          ownerName: 'Alice',
+          participants: [
+            {
+              id: 'split-1',
+              participantUserId: 'user-b',
+              participantName: 'Bruno',
+              amount: 100,
+              percentage: 50,
+              status: 'pending',
+              paidAt: null,
+            },
+          ],
+          createdAt: new Date('2026-12-20T12:00:00Z'),
+        },
       ]);
 
-      const envelopesRepo: any = {
-        getById: jest.fn().mockResolvedValue(makeEnvelope('env-1', 'user-a', 'housing')),
-      };
-      const resolver = new ResourceResolver(
-        envelopesRepo,
-        {} as any,
-        {} as any,
-        {} as any,
-        {} as any
-      );
-      const usersRepo: any = {
-        getUserByUserId: jest
-          .fn()
-          .mockResolvedValue(makeFakeUser('user-a', 'Alice', 'alice@test.com')),
-      };
-      const notifyUseCase: any = {
-        execute: jest.fn().mockResolvedValue(right(Result.ok({}))),
-      };
+      const useCase = new GetGroupSplitsUseCase(repo);
+      const res = await useCase.execute({ groupId: 'group-1', userId: 'user-a' });
 
-      const useCase = new ShareItemUseCase(repo, usersRepo, resolver, notifyUseCase);
+      expect(res.isRight()).toBe(true);
+      if (res.isRight()) {
+        const splits = res.value.getValue();
+        expect(splits).toHaveLength(1);
+        expect(splits[0].description).toBe('Jantar');
+        expect(splits[0].participants[0].participantName).toBe('Bruno');
+      }
+    });
 
-      // 1. Share with ALL members
-      const allRes = await useCase.execute({
-        groupId: 'group-1',
-        ownerUserId: 'user-a',
-        resourceType: 'envelope',
-        resourceId: 'env-1',
-        shareWithAll: true,
-      });
+    it('rejects non-members from listing group splits', async () => {
+      const repo = makeGroupsRepo();
+      repo.getMember.mockResolvedValue(null);
 
-      expect(allRes.isRight()).toBe(true);
-      expect(notifyUseCase.execute).toHaveBeenCalledTimes(2); // Bruno + Carla
+      const useCase = new GetGroupSplitsUseCase(repo);
+      const res = await useCase.execute({ groupId: 'group-1', userId: 'outsider' });
 
-      // 2. Share with specific member only (Bruno)
-      notifyUseCase.execute.mockClear();
-      const specificRes = await useCase.execute({
-        groupId: 'group-1',
-        ownerUserId: 'user-a',
-        resourceType: 'envelope',
-        resourceId: 'env-1',
-        shareWithAll: false,
-        targetUserIds: ['user-b'],
-      });
-
-      expect(specificRes.isRight()).toBe(true);
-      expect(notifyUseCase.execute).toHaveBeenCalledTimes(1);
-      expect(notifyUseCase.execute).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: 'user-b',
-          type: 'item_shared',
-        })
-      );
+      expect(res.isLeft()).toBe(true);
+      expect(res.value).toBeInstanceOf(GroupErrors.NotGroupMemberError);
     });
   });
 

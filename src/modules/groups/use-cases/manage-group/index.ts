@@ -128,7 +128,7 @@ export class DeleteGroupUseCase
           socketService.emitToUser(m.userId.value, 'sync:invalidate', {
             resource: 'groups',
             method: 'DELETE',
-            keys: [['groups'], ['group-invitations'], ['group-shares'], ['group-transfers']],
+            keys: [['groups'], ['group-invitations'], ['group-splits'], ['group-transfers']],
             timestamp: Date.now(),
           });
         }

@@ -13,12 +13,7 @@ import {
   respondInvitationController,
   removeMemberController,
 } from '../../../use-cases/members';
-import {
-  shareItemController,
-  getGroupSharesController,
-  getResourceSharesController,
-  unshareItemController,
-} from '../../../use-cases/shares';
+import { getGroupSplitsController } from '../../../use-cases/splits';
 import {
   transferGroupFundsController,
   getGroupTransfersController,
@@ -34,10 +29,7 @@ export {
   inviteMemberController,
   respondInvitationController,
   removeMemberController,
-  shareItemController,
-  getGroupSharesController,
-  getResourceSharesController,
-  unshareItemController,
+  getGroupSplitsController,
   transferGroupFundsController,
   getGroupTransfersController,
 };

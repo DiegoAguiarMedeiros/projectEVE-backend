@@ -6,15 +6,12 @@ import {
   GroupMember,
   GroupMemberRole,
   GroupMemberStatus,
-  GroupShare,
   GroupTransfer,
-  SharedResourceType,
 } from '../domain';
 import {
   GroupDTO,
   GroupInvitationDTO,
   GroupMemberDTO,
-  GroupShareDTO,
   GroupTransferDTO,
 } from '../dtos';
 
@@ -35,6 +32,7 @@ export class GroupMemberMap {
         status: raw.status as GroupMemberStatus,
         userName: userObj?.name ?? raw['User.name'],
         userEmail: userObj?.email ?? raw['User.email'],
+        userAvatar: userObj?.avatar ?? raw['User.avatar'] ?? null,
         invitedByName: invitedByObj?.name ?? raw['InvitedBy.name'],
         groupName: groupObj?.name ?? raw['Group.name'],
         groupDescription: groupObj?.description ?? raw['Group.description'] ?? null,
@@ -51,6 +49,7 @@ export class GroupMemberMap {
       userId: member.userId.value,
       name: member.userName ?? '',
       email: member.userEmail ?? '',
+      avatar: member.userAvatar ?? null,
       role: member.role,
       status: member.status,
       invitedById: member.invitedById?.value ?? null,
@@ -109,67 +108,6 @@ export class GroupMap {
       memberCount: acceptedCount || memberDTOs.length,
       members: memberDTOs,
       createdAt: group.createdAt,
-    };
-  }
-}
-
-export class GroupShareMap {
-  public static toDomain(raw: any): GroupShare {
-    const ownerObj = raw.OwnerUser || undefined;
-    const targetObj = raw.TargetUser || undefined;
-    const groupObj = raw.Group || undefined;
-
-    return GroupShare.create(
-      {
-        groupId: Id.create(new UniqueEntityID(raw.group_id)).getValue(),
-        ownerUserId: Id.create(new UniqueEntityID(raw.owner_user_id)).getValue(),
-        targetUserId: raw.target_user_id
-          ? Id.create(new UniqueEntityID(raw.target_user_id)).getValue()
-          : null,
-        resourceType: raw.resource_type as SharedResourceType,
-        resourceId: Id.create(new UniqueEntityID(raw.resource_id)).getValue(),
-        includeTransactions: raw.include_transactions !== false,
-        ownerName: ownerObj?.name,
-        ownerEmail: ownerObj?.email,
-        targetUserName: targetObj?.name ?? null,
-        targetUserEmail: targetObj?.email ?? null,
-        groupName: groupObj?.name,
-        createdAt: raw.created_at ? new Date(raw.created_at) : new Date(),
-      },
-      new UniqueEntityID(raw.id)
-    ).getValue();
-  }
-
-  public static toPersistence(share: GroupShare): any {
-    return {
-      id: share.id.toString(),
-      group_id: share.groupId.value,
-      owner_user_id: share.ownerUserId.value,
-      target_user_id: share.targetUserId?.value ?? null,
-      resource_type: share.resourceType,
-      resource_id: share.resourceId.value,
-      include_transactions: share.includeTransactions,
-    };
-  }
-
-  public static toDTO(share: GroupShare, resourceLabel?: string): GroupShareDTO {
-    const targetId = share.targetUserId?.value ?? null;
-    return {
-      id: share.id.toString(),
-      groupId: share.groupId.value,
-      groupName: share.groupName,
-      ownerUserId: share.ownerUserId.value,
-      ownerName: share.ownerName,
-      ownerEmail: share.ownerEmail,
-      targetUserId: targetId,
-      targetUserName: share.targetUserName ?? null,
-      targetUserEmail: share.targetUserEmail ?? null,
-      shareWithAll: targetId === null,
-      resourceType: share.resourceType,
-      resourceId: share.resourceId.value,
-      resourceLabel,
-      includeTransactions: share.includeTransactions,
-      createdAt: share.createdAt,
     };
   }
 }

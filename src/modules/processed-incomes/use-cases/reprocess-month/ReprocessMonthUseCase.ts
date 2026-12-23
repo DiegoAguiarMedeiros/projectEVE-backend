@@ -50,12 +50,6 @@ export class ReprocessMonthUseCase implements UseCase<ProcessAllDTO, Promise<Rep
 
     try {
       const allEnvelopes = await this.envelopesRepo.getAll(request.userId);
-      const totalPercentage = Money.round(
-        Money.sumPercentages(allEnvelopes.map((e) => e.percentage.value))
-      );
-      if (Money.compare(totalPercentage, 100) !== 0) {
-        return left(new ReprocessMonthErrors.EnvelopesNotDistributed()) as ReprocessMonthResponse;
-      }
 
       const incomes = await this.incomesRepo.getAll(request.userId);
       if (incomes.length === 0) {

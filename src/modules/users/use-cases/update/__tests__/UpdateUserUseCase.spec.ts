@@ -62,5 +62,32 @@ describe('UpdateUserUseCase', () => {
       expect(result.isRight()).toBe(true);
       expect(repo.save).toHaveBeenCalledTimes(1);
     });
+
+    it('deve atualizar avatar do usuário com sucesso', async () => {
+      const user = UserMap.toDomain(rawUser);
+      repo.getUserByUserId.mockResolvedValue(user);
+      repo.save.mockResolvedValue(undefined);
+      const result = await useCase.execute({ userId: 'user-uuid', avatar: 'avatar-05' });
+      expect(result.isRight()).toBe(true);
+      expect(user.avatar).toBe('avatar-05');
+      expect(repo.save).toHaveBeenCalledTimes(1);
+    });
+
+    it('deve remover avatar do usuário quando null é enviado', async () => {
+      const user = UserMap.toDomain({ ...rawUser, avatar: 'avatar-05' });
+      repo.getUserByUserId.mockResolvedValue(user);
+      repo.save.mockResolvedValue(undefined);
+      const result = await useCase.execute({ userId: 'user-uuid', avatar: null });
+      expect(result.isRight()).toBe(true);
+      expect(user.avatar).toBeNull();
+      expect(repo.save).toHaveBeenCalledTimes(1);
+    });
+
+    it('deve retornar falha quando avatar possui formato inválido', async () => {
+      repo.getUserByUserId.mockResolvedValue(UserMap.toDomain(rawUser));
+      const result = await useCase.execute({ userId: 'user-uuid', avatar: '../invalid/path' });
+      expect(result.isLeft()).toBe(true);
+      expect(repo.save).not.toHaveBeenCalled();
+    });
   });
 });

@@ -48,11 +48,12 @@ describe('UserMap', () => {
 
   describe('toDTO()', () => {
     it('deve mapear User para DTO serializável', () => {
-      const user = UserMap.toDomain(rawDb);
+      const user = UserMap.toDomain({ ...rawDb, avatar: 'avatar-03' });
       const dto = UserMap.toDTO(user);
       expect(dto.id).toBe('user-uuid');
       expect(dto.name).toBe('João Silva');
       expect(dto.email).toBe('joao@exemplo.com');
+      expect(dto.avatar).toBe('avatar-03');
       expect(typeof dto.isEmailVerified).toBe('boolean');
       expect(typeof dto.isAdminUser).toBe('boolean');
     });

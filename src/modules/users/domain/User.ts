@@ -22,6 +22,7 @@ interface UserProps {
   emailVerificationToken?: string;
   emailVerificationTokenExpiresAt?: Date;
   locale?: string;
+  avatar?: string | null;
 }
 
 export class User extends AggregateRoot<UserProps> {
@@ -70,6 +71,10 @@ export class User extends AggregateRoot<UserProps> {
     return this.props.locale;
   }
 
+  get avatar(): string | null {
+    return this.props.avatar ?? null;
+  }
+
   public setEmailVerificationToken(token: string, expiresAt: Date): void {
     this.props.emailVerificationToken = token;
     this.props.emailVerificationTokenExpiresAt = expiresAt;
@@ -87,6 +92,10 @@ export class User extends AggregateRoot<UserProps> {
 
   public updateName(name: Name): void {
     this.props.name = name;
+  }
+
+  public updateAvatar(avatar: string | null): void {
+    this.props.avatar = avatar;
   }
 
   public updatePassword(password: Password): void {

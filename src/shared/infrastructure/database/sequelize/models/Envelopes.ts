@@ -51,6 +51,22 @@ Envelopes.init({
       max: 100
     }
   },
+  allocation_type: {
+    type: DataTypes.STRING(20),
+    allowNull: false,
+    defaultValue: 'percentage',
+    validate: {
+      isIn: [['percentage', 'fixed']]
+    }
+  },
+  fixed_amount: {
+    type: DataTypes.DECIMAL(15, 2),
+    allowNull: true,
+    defaultValue: null,
+    validate: {
+      min: 0
+    }
+  },
 }, {
   sequelize,
   modelName: 'Envelopes',

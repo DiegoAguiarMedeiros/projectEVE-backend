@@ -15,6 +15,7 @@ export interface GroupMemberProps {
   status: GroupMemberStatus;
   userName?: string;
   userEmail?: string;
+  userAvatar?: string | null;
   invitedByName?: string;
   groupName?: string;
   groupDescription?: string | null;
@@ -48,6 +49,10 @@ export class GroupMember extends AggregateRoot<GroupMemberProps> {
 
   get userEmail(): string | undefined {
     return this.props.userEmail;
+  }
+
+  get userAvatar(): string | null {
+    return this.props.userAvatar ?? null;
   }
 
   get invitedByName(): string | undefined {

@@ -1,16 +1,4 @@
-import { EnvelopesDTO } from '../../envelopes/dtos';
-import { CreditCardDTO } from '../../credit-cards/dtos';
-import { TransactionsDTO } from '../../transactions/dtos';
-import { FixedExpenseDTO } from '../../fixed-expenses/dtos';
-import { DebtDTO } from '../../debts/dtos';
-import { GoalsDTO } from '../../goals/dtos';
-import { ProcessedIncomesDTO } from '../../processed-incomes/dtos';
-import {
-  AnalyticsCurrentEnvelopesDTO,
-  AnalyticsEnvelopesByYearDTO,
-  AnalyticsEnvelopesMonthOverviewDTO,
-} from '../../graph/dtos';
-import { GroupMemberRole, GroupMemberStatus, SharedResourceType } from '../domain';
+import { GroupMemberRole, GroupMemberStatus } from '../domain';
 
 export interface GroupMemberDTO {
   id: string;
@@ -18,6 +6,7 @@ export interface GroupMemberDTO {
   userId: string;
   name: string;
   email: string;
+  avatar?: string | null;
   role: GroupMemberRole;
   status: GroupMemberStatus;
   invitedById?: string | null;
@@ -46,109 +35,34 @@ export interface GroupInvitationDTO {
   createdAt: Date;
 }
 
-export interface GroupShareDTO {
+export interface GroupSplitParticipantDTO {
   id: string;
+  participantUserId: string;
+  participantName: string;
+  participantEmail?: string;
+  participantAvatar?: string | null;
+  amount: number;
+  percentage: number | null;
+  status: 'pending' | 'paid';
+  paidAt: Date | null;
+}
+
+export interface GroupSplitTransactionDTO {
+  ownerTransactionId: string;
   groupId: string;
-  groupName?: string;
+  description: string;
+  totalAmount: number;
+  date: Date;
+  referenceYear: number;
+  referenceMonth: number;
+  envelopeName?: string;
+  envelopeColor?: string;
   ownerUserId: string;
-  ownerName?: string;
+  ownerName: string;
   ownerEmail?: string;
-  targetUserId: string | null;
-  targetUserName?: string | null;
-  targetUserEmail?: string | null;
-  shareWithAll: boolean;
-  resourceType: SharedResourceType;
-  resourceId: string;
-  resourceLabel?: string;
-  includeTransactions?: boolean;
+  ownerAvatar?: string | null;
+  participants: GroupSplitParticipantDTO[];
   createdAt: Date;
-}
-
-export interface SharedEnvelopeDataDTO extends EnvelopesDTO {
-  transactions: TransactionsDTO[];
-  totalIn?: number;
-  totalOut?: number;
-  includeTransactions?: boolean;
-}
-
-export interface SharedTransactionDataDTO extends TransactionsDTO {
-  envelopeName?: string;
-  envelopeColor?: string;
-}
-
-export interface SharedFixedExpenseDataDTO extends FixedExpenseDTO {
-  envelopeName?: string;
-  envelopeColor?: string;
-}
-
-export interface SharedGoalDataDTO extends GoalsDTO {
-  savedAmount?: number;
-  cumulativeTotal?: number;
-}
-
-export interface SharedBudgetDataDTO {
-  monthOverview: AnalyticsEnvelopesMonthOverviewDTO[];
-  envelopesByYear: AnalyticsEnvelopesByYearDTO;
-  currentEnvelopes: AnalyticsCurrentEnvelopesDTO;
-  upcomingPending: TransactionsDTO[];
-  envelopes: EnvelopesDTO[];
-}
-
-export interface SharedIncomeDataDTO {
-  items: ProcessedIncomesDTO[];
-  total: number;
-  envelopes: EnvelopesDTO[];
-}
-
-export interface SharedAllEnvelopesDataDTO {
-  all: true;
-  envelopes: SharedEnvelopeDataDTO[];
-}
-
-export interface SharedAllDebtsDataDTO {
-  all: true;
-  debts: DebtDTO[];
-}
-
-export interface SharedAllGoalsDataDTO {
-  all: true;
-  goals: GoalsDTO[];
-  cumulativeTotal: number;
-}
-
-export interface SharedCreditCardDataDTO extends CreditCardDTO {
-  monthlyTotal: number;
-  transactionCount: number;
-  includeTransactions: boolean;
-  transactions: TransactionsDTO[];
-  envelopes?: EnvelopesDTO[];
-}
-
-export interface SharedAllCreditCardsDataDTO {
-  all: true;
-  cards: SharedCreditCardDataDTO[];
-  envelopes: EnvelopesDTO[];
-}
-
-export interface HydratedGroupShareDTO extends GroupShareDTO {
-  data:
-    | SharedBudgetDataDTO
-    | SharedIncomeDataDTO
-    | SharedAllEnvelopesDataDTO
-    | SharedAllCreditCardsDataDTO
-    | SharedCreditCardDataDTO
-    | SharedAllDebtsDataDTO
-    | SharedAllGoalsDataDTO
-    | SharedEnvelopeDataDTO
-    | SharedTransactionDataDTO
-    | SharedFixedExpenseDataDTO
-    | DebtDTO
-    | SharedGoalDataDTO;
-}
-
-export interface GroupSharesResponseDTO {
-  sharedWithMe: HydratedGroupShareDTO[];
-  myShares: GroupShareDTO[];
 }
 
 export interface GroupTransferDTO {
@@ -192,16 +106,6 @@ export interface RespondInvitationDTO {
   memberId: string;
   userId: string;
   accept: boolean;
-}
-
-export interface ShareItemDTO {
-  groupId: string;
-  ownerUserId: string;
-  resourceType: SharedResourceType;
-  resourceId: string;
-  shareWithAll?: boolean;
-  targetUserIds?: string[] | null;
-  includeTransactions?: boolean;
 }
 
 export interface TransferGroupFundsDTO {

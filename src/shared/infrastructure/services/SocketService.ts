@@ -78,7 +78,7 @@ const RESOURCE_QUERY_KEYS: Record<string, string[][]> = {
   groups: [
     ['groups'],
     ['group-invitations'],
-    ['group-shares'],
+    ['group-splits'],
     ['group-transfers'],
     ['notifications'],
     ['notifications-unread-count'],

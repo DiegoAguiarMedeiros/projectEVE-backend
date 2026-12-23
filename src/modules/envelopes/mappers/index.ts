@@ -66,6 +66,8 @@ export class EnvelopesMap implements Mapper<Envelopes> {
       minAmount: envelope.minAmount?.value,
       userId: envelope.userId.value,
       percentage: envelope.percentage.value,
+      allocationType: envelope.allocationType,
+      fixedAmount: envelope.fixedAmount?.value ?? null,
       used: envelope.used?.value,
     };
   }
@@ -79,6 +81,11 @@ export class EnvelopesMap implements Mapper<Envelopes> {
     const AmountOrError = rawAmount !== null ? Balance.create({ balance: rawAmount, allowNegative: true }) : null;
     const PercentageOrError = Percentage.create({ percentage: raw.percentage });
     const MinAmountOrError = raw.minAmount !== null ? Balance.create({ balance: raw.minAmount }) : null;
+    const allocationType = raw.allocation_type === 'fixed' ? 'fixed' : 'percentage';
+    const FixedAmountOrError =
+      raw.fixed_amount !== null && raw.fixed_amount !== undefined
+        ? Balance.create({ balance: raw.fixed_amount })
+        : null;
 
 
     if (NameOrError.isFailure) {
@@ -99,6 +106,7 @@ export class EnvelopesMap implements Mapper<Envelopes> {
 
     const amount = AmountOrError !== null && !AmountOrError.isFailure ? AmountOrError.getValue() : undefined;
     const minAmount = MinAmountOrError !== null && !MinAmountOrError.isFailure ? MinAmountOrError.getValue() : undefined;
+    const fixedAmount = FixedAmountOrError !== null && !FixedAmountOrError.isFailure ? FixedAmountOrError.getValue() : undefined;
     const envelopeOrError = Envelopes.create(
       {
         name: NameOrError.getValue(),
@@ -108,6 +116,8 @@ export class EnvelopesMap implements Mapper<Envelopes> {
         amount,
         minAmount,
         percentage: PercentageOrError.getValue(),
+        allocationType,
+        fixedAmount,
       }, new UniqueEntityID(raw.id));
 
     if (envelopeOrError.isFailure) {
@@ -124,6 +134,8 @@ export class EnvelopesMap implements Mapper<Envelopes> {
       color: envelope.color.value,
       order: envelope.order.value,
       percentage: envelope.percentage.value,
+      allocation_type: envelope.allocationType,
+      fixed_amount: envelope.fixedAmount?.value ?? null,
       user_id: envelope.userId.value,
     };
   }

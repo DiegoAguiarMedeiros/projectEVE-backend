@@ -60,6 +60,11 @@ Users.init({
         type: DataTypes.DATE,
         allowNull: true,
         defaultValue: null
+    },
+    avatar: {
+        type: DataTypes.STRING(100),
+        allowNull: true,
+        defaultValue: null
     }
 }, {
     sequelize,

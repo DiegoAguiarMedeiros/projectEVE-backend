@@ -233,6 +233,7 @@ export class BillSplitService {
         keys: [
           ['transactions'],
           ['envelopes'],
+          ['group-splits'],
           ['notifications'],
           ['notifications-unread-count'],
           ['graph-analytics-current-envelopes'],
@@ -340,6 +341,7 @@ export class BillSplitService {
         keys: [
           ['transactions'],
           ['envelopes'],
+          ['group-splits'],
           ['notifications'],
           ['notifications-unread-count'],
           ['graph-analytics-current-envelopes'],
@@ -391,6 +393,7 @@ export class BillSplitService {
       keys: [
         ['transactions'],
         ['envelopes'],
+        ['group-splits'],
         ['graph-analytics-current-envelopes'],
         ['graph-analytics-envelopes-month-overview'],
         ['graph-analytics-envelopes-by-year'],
@@ -436,7 +439,7 @@ export class BillSplitService {
         socketService.emitToUser(participantUserId, 'sync:invalidate', {
           resource: 'transactions',
           method: 'DELETE',
-          keys: [['transactions'], ['envelopes']],
+          keys: [['transactions'], ['envelopes'], ['group-splits']],
           timestamp: Date.now(),
         });
       }

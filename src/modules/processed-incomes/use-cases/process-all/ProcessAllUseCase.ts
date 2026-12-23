@@ -53,14 +53,6 @@ export class ProcessAllUseCase implements UseCase<ProcessAllDTO, Promise<Process
     }
 
     try {
-      const allEnvelopes = await this.envelopesRepo.getAll(request.userId);
-      const totalPercentage = Money.round(
-        Money.sumPercentages(allEnvelopes.map((e) => e.percentage.value))
-      );
-      if (Money.compare(totalPercentage, 100) !== 0) {
-        return left(new ProcessAllErrors.EnvelopesNotDistributed()) as ProcessAllResponse;
-      }
-
       const incomes = await this.incomesRepo.getAll(request.userId);
 
       if (incomes.length === 0) {

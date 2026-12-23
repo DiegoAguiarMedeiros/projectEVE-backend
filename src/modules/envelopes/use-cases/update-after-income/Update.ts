@@ -10,6 +10,7 @@ import { AppError } from "../../../../shared/core/AppError";
 import { UpdateErrors } from "./UpdateErrors";
 import { User } from "../../../users/domain/User";
 import { Percentage } from "../../../../shared/domain/Percentage";
+import { Balance } from "../../../../shared/domain/Balance";
 import { Money } from "../../../../shared/domain/Money";
 
 type Response = Either<
@@ -76,6 +77,11 @@ export class Update implements UseCase<UpdateDTO, Promise<Response>> {
           }
         }
 
+        envelope.updateAllocationType('fixed');
+        const fixedDebtOrError = Balance.create({ balance: totalDebt || 0 });
+        if (fixedDebtOrError.isSuccess) {
+          envelope.updateFixedAmount(fixedDebtOrError.getValue());
+        }
         envelope.updatePercentage(debtPct);
         const update = await this.envelopeRepo.update(envelope.id.toString(), envelope);
         if (update) return right(Result.ok<void>())

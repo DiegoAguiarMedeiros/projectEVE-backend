@@ -10,6 +10,7 @@ export interface UserDTO {
   refreshToken?: string;
   lastLogin?: Date;
   isRegistrationComplete?: boolean;
+  avatar?: string | null;
 }
 
 

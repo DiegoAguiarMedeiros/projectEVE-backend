@@ -283,7 +283,6 @@ export class RemoveMemberUseCase
         return left(new GroupErrors.ValidationError('errors.groups.owner_cannot_leave'));
       }
 
-      await this.repo.deleteSharesForMemberInGroup(request.groupId, request.memberUserId);
       await this.repo.removeMember(request.groupId, request.memberUserId);
 
       const remainingMembers = await this.repo.getGroupMembers(request.groupId);
@@ -296,7 +295,7 @@ export class RemoveMemberUseCase
           socketService.emitToUser(uid, 'sync:invalidate', {
             resource: 'groups',
             method: 'DELETE',
-            keys: [['groups'], ['group-invitations'], ['group-shares']],
+            keys: [['groups'], ['group-invitations'], ['group-splits']],
             timestamp: Date.now(),
           });
         }

@@ -17,7 +17,10 @@ export class UpdateUserController extends BaseController {
     async executeImpl(req: DecodedExpressRequest, res: express.Response): Promise<any> {
         const dto: UpdateUserDTO = {
             userId: req.decoded.id,
-            name: TextUtils.sanitize(req.body.name)
+            ...(req.body.name !== undefined ? { name: TextUtils.sanitize(req.body.name) } : {}),
+            ...(req.body.avatar !== undefined
+                ? { avatar: req.body.avatar === null ? null : TextUtils.sanitize(req.body.avatar) }
+                : {}),
         }
 
         try {

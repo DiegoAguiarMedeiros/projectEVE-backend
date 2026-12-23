@@ -10,10 +10,14 @@ import { UniqueEntityID } from "../../../shared/domain/UniqueEntityID";
 
 
 
+export type EnvelopeAllocationType = 'percentage' | 'fixed';
+
 interface EnvelopesProps {
   name: Name;
   color: Color;
   percentage: Percentage;
+  allocationType?: EnvelopeAllocationType;
+  fixedAmount?: Balance;
   userId: Id;
   order: Balance;
   amount?: Balance;
@@ -49,6 +53,18 @@ export class Envelopes extends AggregateRoot<EnvelopesProps> {
   }
   public updatePercentage(percentage: Percentage): void {
     this.props.percentage = percentage;
+  }
+  get allocationType(): EnvelopeAllocationType {
+    return this.props.allocationType ?? 'percentage';
+  }
+  public updateAllocationType(allocationType: EnvelopeAllocationType): void {
+    this.props.allocationType = allocationType;
+  }
+  get fixedAmount(): Balance | undefined {
+    return this.props.fixedAmount;
+  }
+  public updateFixedAmount(fixedAmount: Balance | undefined): void {
+    this.props.fixedAmount = fixedAmount;
   }
   get used(): Percentage | undefined {
     return this.props.used;

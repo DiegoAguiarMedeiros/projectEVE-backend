@@ -5,6 +5,8 @@ export interface EnvelopesDTO {
   order: number;
   amount?: number;
   percentage: number;
+  allocationType?: 'percentage' | 'fixed';
+  fixedAmount?: number | null;
   minAmount?: number;
   used?: number;
   userId: string;

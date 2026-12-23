@@ -105,14 +105,20 @@ describe('ProcessAllUseCase', () => {
       expect(result.value).toBeInstanceOf(ProcessAllErrors.NoIncomesFound);
     });
 
-    it('deve retornar EnvelopesNotDistributed quando soma dos envelopes for diferente de 100%', async () => {
+    it('deve permitir processar incomes mesmo quando soma dos envelopes for menor que 100%', async () => {
       envelopesRepo.getAll.mockResolvedValue([
         { percentage: { value: 50 } },
-        { percentage: { value: 49.99 } },
+        { percentage: { value: 20 } },
       ]);
+      incomesRepo.getAll.mockResolvedValue([IncomesMap.toDomain(rawIncome)]);
+      processedIncomesRepo.getAllByYearMonth.mockResolvedValue([]);
+      transactionsRepo.getOrphanedTransactionsByMonth.mockResolvedValue([]);
+      transactionsRepo.deleteOrphanedByUserAndMonth.mockResolvedValue(undefined);
+      processedIncomesRepo.create.mockResolvedValue(undefined);
+
       const result = await useCase.execute(makeRequest());
-      expect(result.isLeft()).toBe(true);
-      expect(result.value).toBeInstanceOf(ProcessAllErrors.EnvelopesNotDistributed);
+      expect(result.isRight()).toBe(true);
+      expect(processedIncomesRepo.create).toHaveBeenCalledTimes(1);
     });
 
     it('deve retornar UnexpectedError quando repo lança exceção', async () => {

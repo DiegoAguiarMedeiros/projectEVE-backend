@@ -16,6 +16,7 @@ export class UserMap implements Mapper<User> {
       email: user.email.value,
       id: user.id.toString(),
       isRegistrationComplete: user.isRegistrationComplete,
+      avatar: user.avatar,
     };
   }
 
@@ -47,6 +48,7 @@ export class UserMap implements Mapper<User> {
         emailVerificationTokenExpiresAt: raw.email_verification_token_expires_at
           ? new Date(raw.email_verification_token_expires_at)
           : undefined,
+        avatar: raw.avatar ?? null,
       }, new UniqueEntityID(raw.id));
 
     userOrError.isFailure ? console.error(userOrError.getErrorValue()) : '';
@@ -75,6 +77,7 @@ export class UserMap implements Mapper<User> {
       is_registration_complete: user.isRegistrationComplete,
       email_verification_token: user.emailVerificationToken ?? null,
       email_verification_token_expires_at: user.emailVerificationTokenExpiresAt ?? null,
+      avatar: user.avatar ?? null,
     };
   }
 }

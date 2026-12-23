@@ -2,10 +2,9 @@ import {
   Group,
   GroupMember,
   GroupMemberStatus,
-  GroupShare,
   GroupTransfer,
-  SharedResourceType,
 } from '../domain';
+import { GroupSplitTransactionDTO } from '../dtos';
 
 export interface IGroupsRepository {
   createGroup(group: Group): Promise<void>;
@@ -22,29 +21,7 @@ export interface IGroupsRepository {
   updateMemberStatus(memberId: string, status: GroupMemberStatus): Promise<boolean>;
   removeMember(groupId: string, userId: string): Promise<boolean>;
 
-  createShare(share: GroupShare): Promise<void>;
-  getShareById(shareId: string): Promise<GroupShare | null>;
-  getSharesForGroup(groupId: string): Promise<GroupShare[]>;
-  getSharesByOwnerAndResource(
-    ownerUserId: string,
-    resourceType: SharedResourceType,
-    resourceId: string
-  ): Promise<GroupShare[]>;
-  findExistingShare(
-    groupId: string,
-    ownerUserId: string,
-    resourceType: SharedResourceType,
-    resourceId: string,
-    targetUserId: string | null
-  ): Promise<GroupShare | null>;
-  deleteSharesForResourceInGroup(
-    groupId: string,
-    ownerUserId: string,
-    resourceType: SharedResourceType,
-    resourceId: string
-  ): Promise<number>;
-  deleteShare(shareId: string): Promise<boolean>;
-  deleteSharesForMemberInGroup(groupId: string, userId: string): Promise<number>;
+  getSplitsForGroup(groupId: string): Promise<GroupSplitTransactionDTO[]>;
 
   createTransfer(transfer: GroupTransfer): Promise<void>;
   getTransfersForGroupAndUser(groupId: string, userId: string): Promise<GroupTransfer[]>;

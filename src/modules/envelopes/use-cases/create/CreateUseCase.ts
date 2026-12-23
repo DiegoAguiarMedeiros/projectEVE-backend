@@ -24,16 +24,27 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
   }
 
   async execute(request: CreateDTO): Promise<CreateResponse> {
+    const allocationType = request.allocationType === 'fixed' ? 'fixed' : 'percentage';
     const nameOrError = Name.create({ name: request.name });
     const userIdOrError = Id.create(new UniqueEntityID(request.userId));
     const colorOrError = Color.create({ color: request.color });
-    const percentageOrError = Percentage.create({ percentage: request.percentage });
+    const percentageOrError = Percentage.create({
+      percentage: allocationType === 'fixed' ? 0 : (request.percentage ?? 0),
+    });
     const orderOrError = Balance.create({ balance: request.order ?? 99 });
+    const fixedAmountOrError =
+      allocationType === 'fixed'
+        ? Balance.create({ balance: request.fixedAmount ?? 0 })
+        : null;
 
+    const resultsToCombine: Result<any>[] = [
+      nameOrError, userIdOrError, colorOrError, percentageOrError, orderOrError
+    ];
+    if (fixedAmountOrError) {
+      resultsToCombine.push(fixedAmountOrError);
+    }
 
-    const dtoResult = Result.combine([
-      nameOrError, userIdOrError,  colorOrError, percentageOrError,orderOrError
-    ]);
+    const dtoResult = Result.combine(resultsToCombine);
 
     if (dtoResult.isFailure) {
       return left(Result.fail<void>(dtoResult.getErrorValue())) as CreateResponse;
@@ -44,6 +55,7 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
     const color: Color = colorOrError.getValue();
     const percentage: Percentage = percentageOrError.getValue();
     const order: Balance = orderOrError.getValue();
+    const fixedAmount: Balance | undefined = fixedAmountOrError?.getValue();
 
     try {
 
@@ -54,7 +66,7 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
         ) as CreateResponse;
       }
 
-      if (percentage.scaledUnits > 0) {
+      if (allocationType === 'percentage' && percentage.scaledUnits > 0) {
         const currentTotal = await this.repo.getTotalPercentage(request.userId.toString());
         const totalWithNew = Money.round(Money.addPercentages(currentTotal, percentage.value));
         if (Money.compare(totalWithNew, 100) > 0) {
@@ -69,6 +81,8 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
         userId,
         color,
         percentage,
+        allocationType,
+        fixedAmount,
         order
       });
 

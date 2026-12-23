@@ -61,6 +61,17 @@ export class Repository implements Interface {
             const total = await this.models.FixedExpenses.sum('amount', {
                 where: { envelope_id: item.id },
             });
+            if (item.name === 'debts' && this.models.Debts) {
+                const totalDebts = await this.models.Debts.sum('amount', {
+                    where: { envelope_id: item.id },
+                });
+                return Mapper.toDomain({
+                    ...item,
+                    allocation_type: 'fixed',
+                    fixed_amount: totalDebts ?? 0,
+                    minAmount: total,
+                });
+            }
             return Mapper.toDomain({
                 ...item,
                 minAmount: total,
