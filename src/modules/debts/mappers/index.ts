@@ -4,7 +4,7 @@ import { Description } from "../../../shared/domain/Description";
 import { Id } from "../../../shared/domain/Id";
 import { PaymentDay } from "../../../shared/domain/PaymentDay";
 import { Mapper } from "../../../shared/mappers/Mapper";
-import { Debt } from "../domain";
+import { Debt, isValidDebtType } from "../domain";
 import { UniqueEntityID } from "../../../shared/domain/UniqueEntityID";
 
 export class DebtMap implements Mapper<Debt> {
@@ -62,7 +62,7 @@ export class DebtMap implements Mapper<Debt> {
         paymentDay: PaymentDayOrError.getValue(),
         envelopeId: EnvelopeIdOrError.getValue(),
         status: raw.status,
-        debtType: raw.debt_type ?? 'Other',
+        debtType: isValidDebtType(raw.debt_type) ? raw.debt_type : 'Other',
         creditCardId: CreditCardIdOrError ? CreditCardIdOrError.getValue() : null,
         startDate: parsedStartDate,
       }, new UniqueEntityID(raw.id));

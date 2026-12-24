@@ -80,9 +80,17 @@ export class Repository implements Interface {
     }
 
     async getAllMonthly(id: string, year: number, month: number): Promise<Envelopes[]> {
+        const safeYear = Math.trunc(Number(year));
+        const safeMonth = Math.trunc(Number(month));
         const data = await this.model.findAll({
             where: {
                 user_id: id,
+                [Op.or]: [
+                    literal(`"EnvelopesAmounts"."amount" <> 0`),
+                    literal(
+                        `EXISTS (SELECT 1 FROM transactions t WHERE t.envelope_id = "Envelopes"."id" AND t.reference_year = ${safeYear} AND t.reference_month = ${safeMonth})`
+                    ),
+                ],
             },
             order: ['order'],
             include: [
@@ -92,7 +100,8 @@ export class Repository implements Interface {
                     required: true,
                     attributes: ['amount'],
                     where: {
-                        month, year
+                        month: safeMonth,
+                        year: safeYear,
                     },
                 }
             ]

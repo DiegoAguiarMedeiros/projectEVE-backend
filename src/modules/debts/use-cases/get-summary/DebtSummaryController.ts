@@ -2,6 +2,7 @@ import { Response } from "express";
 import { BaseController } from "../../../../shared/infrastructure/http/models/BaseController";
 import { DecodedExpressRequest } from "../../../../shared/infrastructure/http/models/DecodedExpressRequest";
 import { debtRepo } from "../../repos/implementation";
+import { creditCardRepo } from "../../../credit-cards/repos/implementation";
 
 export class DebtSummaryController extends BaseController {
   protected async executeImpl(req: DecodedExpressRequest, res: Response): Promise<any> {
@@ -13,7 +14,11 @@ export class DebtSummaryController extends BaseController {
     }
 
     try {
-      const debts = await debtRepo.getAll(req.decoded.id);
+      const [debts, creditCards] = await Promise.all([
+        debtRepo.getAll(req.decoded.id),
+        creditCardRepo.getAll(req.decoded.id),
+      ]);
+      const cardById = new Map(creditCards.map((c) => [c.id.toString(), c]));
       const now = new Date();
       const offsetFromNow = (year - now.getFullYear()) * 12 + (month - 1 - now.getMonth());
 
@@ -24,9 +29,44 @@ export class DebtSummaryController extends BaseController {
       const totalPaid = debts.reduce((sum, debt) => {
         const realPaid = debt.installmentsPaid.value;
         const totalInstallments = debt.installmentsTotal.value;
-        const effectivePaid = offsetFromNow > 0
-          ? Math.min(totalInstallments, realPaid + offsetFromNow)
-          : Math.min(realPaid, Math.max(0, Math.min(totalInstallments, realPaid + offsetFromNow)));
+
+        let effectivePaid: number;
+        if (debt.startDate) {
+          const startYear = debt.startDate.getFullYear();
+          const startMonth = debt.startDate.getMonth();
+          const startDay = debt.startDate.getDate();
+
+          let startMonthOffset = 0;
+          if (debt.debtType === 'CreditCard' && debt.creditCardId) {
+            const card = cardById.get(debt.creditCardId.value);
+            if (card) {
+              const closingDay = card.closingDay ?? null;
+              const dueDay = card.dueDay ?? debt.paymentDay.value;
+              const invoiceCloseOffset = closingDay != null && startDay >= closingDay ? 1 : 0;
+              const dueAfterCloseOffset = closingDay != null && dueDay < closingDay ? 1 : 0;
+              startMonthOffset = invoiceCloseOffset + dueAfterCloseOffset;
+            }
+          }
+
+          const firstDate = new Date(startYear, startMonth + startMonthOffset, 1);
+          const monthsSinceFirst =
+            (year - firstDate.getFullYear()) * 12 + (month - 1 - firstDate.getMonth());
+          if (monthsSinceFirst < 0) {
+            effectivePaid = 0;
+          } else {
+            const projectedBeforeSelected = Math.min(totalInstallments, monthsSinceFirst);
+            const maxUpToSelected = Math.min(totalInstallments, monthsSinceFirst + 1);
+            effectivePaid = Math.max(
+              projectedBeforeSelected,
+              Math.min(realPaid, maxUpToSelected)
+            );
+          }
+        } else {
+          effectivePaid = offsetFromNow > 0
+            ? Math.min(totalInstallments, realPaid + offsetFromNow)
+            : Math.min(realPaid, Math.max(0, Math.min(totalInstallments, realPaid + offsetFromNow)));
+        }
+
         return sum + debt.amount.value * effectivePaid;
       }, 0);
 

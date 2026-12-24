@@ -60,7 +60,6 @@ Debts.init({
             'Installment',
             'Overdraft',
             'Personal',
-            'Taxes',
             'Other'
         ),
         allowNull: false,

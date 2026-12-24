@@ -5,7 +5,6 @@ export type DebtType =
   | 'Installment'
   | 'Overdraft'
   | 'Personal'
-  | 'Taxes'
   | 'Other';
 
 export const ALL_DEBT_TYPES: DebtType[] = [
@@ -15,7 +14,6 @@ export const ALL_DEBT_TYPES: DebtType[] = [
   'Installment',
   'Overdraft',
   'Personal',
-  'Taxes',
   'Other',
 ];
 
