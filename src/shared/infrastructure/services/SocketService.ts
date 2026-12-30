@@ -154,7 +154,7 @@ class SocketService {
     return this.io;
   }
 
-  public emitToUser(userId: string, event: string, payload: SyncInvalidatePayload): void {
+  public emitToUser(userId: string, event: string, payload: Record<string, any>): void {
     if (!this.io || !userId) return;
     this.io.to(`user:${userId}`).emit(event, payload);
   }
@@ -178,7 +178,7 @@ class SocketService {
             .replace(/^\/api\/?/, '');
           const resource = cleanPath.split('/')[0] || '';
 
-          if (!resource || resource === 'auth') return;
+          if (!resource || resource === 'auth' || resource === 'sync') return;
 
           const keys = RESOURCE_QUERY_KEYS[resource] || [[resource]];
           this.emitToUser(userId, 'sync:invalidate', {

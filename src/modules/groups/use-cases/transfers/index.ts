@@ -10,6 +10,7 @@ import { UniqueEntityID } from '../../../../shared/domain/UniqueEntityID';
 import { BaseController } from '../../../../shared/infrastructure/http/models/BaseController';
 import { DecodedExpressRequest } from '../../../../shared/infrastructure/http/models/DecodedExpressRequest';
 import { socketService } from '../../../../shared/infrastructure/services/SocketService';
+import { deriveDeterministicUuid, isValidUuid } from '../../../../shared/utils/UuidUtils';
 import { Interface as IEnvelopesRepo } from '../../../envelopes/repos/Interface';
 import { envelopeRepo } from '../../../envelopes/repos/implementation';
 import {
@@ -128,6 +129,7 @@ export class TransferGroupFundsUseCase
 
       // 1. Create completed Debit transaction ("conta") on sender's envelope
       const debitTxResult = await this.createTxUseCase.execute({
+        id: request.id ? deriveDeterministicUuid(`${request.id}:debit`) : undefined,
         userId: request.fromUserId,
         envelopeId: request.fromEnvelopeId,
         description: senderTxDescription,
@@ -170,7 +172,7 @@ export class TransferGroupFundsUseCase
         envelopeId: undefined,
         shouldAddFixedExpenses: false,
         isPendingAllocation: true,
-      });
+      }, request.id ? new UniqueEntityID(deriveDeterministicUuid(`${request.id}:income`)) : undefined);
 
       if (piOrError.isFailure) {
         return left(new AppError.UnexpectedError(piOrError.getErrorValue()));
@@ -199,7 +201,7 @@ export class TransferGroupFundsUseCase
         fromUserName: fromUser.name.value,
         toUserName: toUser.name.value,
         fromEnvelopeName: fromEnvelope.name.value,
-      }).getValue();
+      }, request.id ? new UniqueEntityID(request.id) : undefined).getValue();
 
       await this.repo.createTransfer(groupTransfer);
 
@@ -268,7 +270,11 @@ export class TransferGroupFundsController extends BaseController {
   protected async executeImpl(req: DecodedExpressRequest, res: Response): Promise<any> {
     const { id: fromUserId } = req.decoded;
     const { groupId } = req.params as Record<string, string>;
+    if (req.body.id !== undefined && req.body.id !== null && !isValidUuid(req.body.id)) {
+      return this.clientError(res, 'Invalid UUID provided for transfer id');
+    }
     const result = await this.useCase.execute({
+      id: req.body.id || undefined,
       groupId,
       fromUserId,
       toUserId: req.body.toUserId,

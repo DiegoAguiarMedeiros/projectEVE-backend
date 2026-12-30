@@ -1013,6 +1013,7 @@ export class Repository implements Interface {
         if (this.entryModel && transaction.entries && transaction.entries.length > 0) {
             await this.entryModel.bulkCreate(
                 transaction.entries.map((entry) => ({
+                    ...(entry.id ? { id: entry.id } : {}),
                     transaction_id: transaction.id.toString(),
                     amount: Number(entry.amount),
                     date: entry.date,
@@ -1037,9 +1038,10 @@ export class Repository implements Interface {
 
     async createEntry(
         transactionId: string,
-        entry: Omit<TransactionEntryProps, 'id' | 'transactionId'>
+        entry: Omit<TransactionEntryProps, 'id' | 'transactionId'> & { id?: string }
     ): Promise<TransactionEntryProps> {
         const created = await this.entryModel.create({
+            ...(entry.id ? { id: entry.id } : {}),
             transaction_id: transactionId,
             amount: Number(entry.amount),
             date: entry.date,

@@ -25,6 +25,12 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
 
   async execute(request: CreateDTO): Promise<CreateResponse> {
 
+    if (request.id && typeof this.debtRepo.getById === 'function') {
+      const existing = await this.debtRepo.getById(request.id, request.userId);
+      if (existing) {
+        return right(Result.ok<void>());
+      }
+    }
 
     const envelope = await this.envelopeRepo.getById(request.envelopeId, request.userId);
 
@@ -97,7 +103,7 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
         debtType,
         creditCardId,
         startDate,
-      });
+      }, request.id ? new UniqueEntityID(request.id) : undefined);
 
       
       if (debtOrError.isFailure) {

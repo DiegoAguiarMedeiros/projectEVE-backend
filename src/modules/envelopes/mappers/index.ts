@@ -69,6 +69,7 @@ export class EnvelopesMap implements Mapper<Envelopes> {
       allocationType: envelope.allocationType,
       fixedAmount: envelope.fixedAmount?.value ?? null,
       used: envelope.used?.value,
+      version: envelope.version,
     };
   }
 
@@ -123,7 +124,9 @@ export class EnvelopesMap implements Mapper<Envelopes> {
     if (envelopeOrError.isFailure) {
       throw new Error('Failed to create envelope');
     }
-    return envelopeOrError.getValue();
+    const env = envelopeOrError.getValue();
+    if (raw.version != null) env.setVersion(Number(raw.version));
+    return env;
   }
 
   public static async toPersistence(envelope: Envelopes): Promise<any> {

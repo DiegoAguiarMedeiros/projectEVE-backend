@@ -21,6 +21,7 @@ export class DebtMap implements Mapper<Debt> {
       debtType: debt.debtType,
       creditCardId: debt.creditCardId?.value ?? null,
       startDate: debt.startDate,
+      version: debt.version,
     };
   }
 
@@ -69,7 +70,9 @@ export class DebtMap implements Mapper<Debt> {
 
     debtOrError.isFailure ? console.error(debtOrError.getErrorValue()) : '';
 
-    return debtOrError.getValue();
+    const debt = debtOrError.getValue();
+    if (raw.version != null) debt.setVersion(Number(raw.version));
+    return debt;
   }
 
   public static async toPersistence(debt: Debt): Promise<any> {

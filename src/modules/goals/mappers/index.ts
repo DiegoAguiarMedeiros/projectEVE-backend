@@ -24,6 +24,7 @@ export class GoalsMap implements Mapper<Goals> {
       percentage: goals.percentage.value,
       deadline: goals.deadline,
       monthYear: goals.monthYear,
+      version: goals.version,
     };
   }
 
@@ -67,7 +68,9 @@ export class GoalsMap implements Mapper<Goals> {
 
     goalsOrError.isFailure ? console.error(goalsOrError.getErrorValue()) : '';
 
-    return goalsOrError.getValue();
+    const goal = goalsOrError.getValue();
+    if (raw.version != null) goal.setVersion(Number(raw.version));
+    return goal;
   }
 
   public static async toPersistence(goals: Goals): Promise<any> {

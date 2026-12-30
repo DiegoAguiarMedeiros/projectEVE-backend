@@ -7,10 +7,19 @@ const isEntity = (v: any): v is Entity<any> => {
 
 export abstract class Entity<T> {
   protected readonly _id: UniqueEntityID;
+  protected _version: number = 1;
   public readonly props: T;
 
   get value(): string {
     return `${this._id}`;
+  }
+
+  get version(): number {
+    return this._version;
+  }
+
+  public setVersion(version: number): void {
+    this._version = Number.isFinite(version) && version >= 1 ? Math.floor(version) : 1;
   }
 
   constructor(props: T, id?: UniqueEntityID) {

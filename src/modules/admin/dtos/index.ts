@@ -50,6 +50,7 @@ export interface UpdateAdminUserDTO {
 }
 
 export interface CreateBaseEnvelopeDTO {
+  id?: string;
   name: string;
   color: string;
   order: number;

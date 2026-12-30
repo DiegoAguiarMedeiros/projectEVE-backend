@@ -79,6 +79,11 @@ Debts.init({
         type: DataTypes.DATEONLY,
         allowNull: true,
     },
+    version: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 1,
+    },
 }, {
     sequelize,
     modelName: 'Debts',

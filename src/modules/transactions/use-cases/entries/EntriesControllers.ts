@@ -2,6 +2,7 @@ import { Response } from "express";
 import { BaseController } from "../../../../shared/infrastructure/http/models/BaseController";
 import { DecodedExpressRequest } from "../../../../shared/infrastructure/http/models/DecodedExpressRequest";
 import { TextUtils } from "../../../../shared/utils/TextUtils";
+import { isValidUuid } from "../../../../shared/utils/UuidUtils";
 import { AddEntryUseCase } from "./AddEntryUseCase";
 import { DeleteEntryUseCase } from "./DeleteEntryUseCase";
 import { EntriesErrors } from "./EntriesErrors";
@@ -16,8 +17,12 @@ export class AddEntryController extends BaseController {
   protected async executeImpl(req: DecodedExpressRequest, res: Response): Promise<void | any> {
     const { id: userId } = req.decoded;
     const transactionId = String(req.params.id);
+    if (req.body.id !== undefined && req.body.id !== null && !isValidUuid(req.body.id)) {
+      return this.clientError(res, 'Invalid UUID provided for entry id');
+    }
     try {
       const result = await this.useCase.execute({
+        id: req.body.id || undefined,
         transactionId,
         userId,
         amount: req.body.amount,

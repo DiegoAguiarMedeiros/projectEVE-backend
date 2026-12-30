@@ -66,7 +66,12 @@ FixedExpenses.init({
         },
         onDelete: 'SET NULL',
         onUpdate: 'CASCADE'
-    }
+    },
+    version: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 1,
+    },
 }, {
     sequelize,
     modelName: 'FixedExpenses',

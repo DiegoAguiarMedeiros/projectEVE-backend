@@ -27,6 +27,7 @@ export class ProcessedIncomesMap implements Mapper<ProcessedIncomes> {
       processedAt: income.processedAt,
       auxId: income.auxId?.value,
       envelopeId: income.envelopeId?.value,
+      version: income.version,
     };
   }
 
@@ -74,7 +75,9 @@ export class ProcessedIncomesMap implements Mapper<ProcessedIncomes> {
 
     debtOrError.isFailure ? console.error(debtOrError.getErrorValue()) : '';
 
-    return debtOrError.getValue();
+    const pi = debtOrError.getValue();
+    if (raw.version != null) pi.setVersion(Number(raw.version));
+    return pi;
   }
 
   public static async toPersistence(processdIncome: ProcessedIncomes): Promise<any> {

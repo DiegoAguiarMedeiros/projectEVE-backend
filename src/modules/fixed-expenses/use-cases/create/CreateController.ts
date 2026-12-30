@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { TextUtils } from "../../../../shared/utils/TextUtils";
+import { isValidUuid } from "../../../../shared/utils/UuidUtils";
 import { BaseController } from "../../../../shared/infrastructure/http/models/BaseController";
 import { DecodedExpressRequest } from "../../../../shared/infrastructure/http/models/DecodedExpressRequest";
 import { CreateUseCase } from "./CreateUseCase";
@@ -18,7 +19,11 @@ export class CreateController extends BaseController {
 
   async executeImpl(req: DecodedExpressRequest, res: Response): Promise<void | any> {
     const { id } = req.decoded;
+    if (req.body.id !== undefined && req.body.id !== null && !isValidUuid(req.body.id)) {
+      return this.clientError(res, 'Invalid UUID provided for fixed expense id');
+    }
     const dto: CreateDTO = {
+      id: req.body.id || undefined,
       description: TextUtils.sanitize(req.body.description),
       envelopeId: req.body.envelopeId,
       amount: req.body.amount,

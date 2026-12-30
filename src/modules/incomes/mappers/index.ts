@@ -16,6 +16,7 @@ export class IncomesMap implements Mapper<Incomes> {
       description: income.description.value,
       amount: income.amount.value,
       paymentDay: income.paymentDay.value,
+      version: income.version,
     };
   }
 
@@ -42,7 +43,9 @@ export class IncomesMap implements Mapper<Incomes> {
 
     debtOrError.isFailure ? console.error(debtOrError.getErrorValue()) : '';
 
-    return debtOrError.getValue();
+    const income = debtOrError.getValue();
+    if (raw.version != null) income.setVersion(Number(raw.version));
+    return income;
   }
 
   public static async toPersistence(income: Incomes): Promise<any> {

@@ -69,6 +69,11 @@ ProcessedIncome.init({
         allowNull: true,
         references: { model: 'envelopes', key: 'id' },
     },
+    version: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 1,
+    },
 }, {
     sequelize,
     modelName: 'ProcessedIncome',

@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { BaseController } from "../../../../shared/infrastructure/http/models/BaseController";
 import { DecodedExpressRequest } from "../../../../shared/infrastructure/http/models/DecodedExpressRequest";
 import { TextUtils } from "../../../../shared/utils/TextUtils";
+import { isValidUuid } from "../../../../shared/utils/UuidUtils";
 import { CreateDTO } from "../../dtos";
 import { CreateUseCase } from "./CreateUseCase";
 import { CreateErrors } from "./CreateErrors";
@@ -19,8 +20,23 @@ export class CreateController extends BaseController {
 
   async executeImpl(req: DecodedExpressRequest, res: Response): Promise<void | any> {
     const { id } = req.decoded;
+    if (req.body.id !== undefined && req.body.id !== null && !isValidUuid(req.body.id)) {
+      return this.clientError(res, 'Invalid UUID provided for transaction id');
+    }
+    if (req.body.entryId !== undefined && req.body.entryId !== null && !isValidUuid(req.body.entryId)) {
+      return this.clientError(res, 'Invalid UUID provided for entryId');
+    }
+    if (Array.isArray(req.body.entries)) {
+      for (const entry of req.body.entries) {
+        if (entry?.id !== undefined && entry?.id !== null && !isValidUuid(entry.id)) {
+          return this.clientError(res, 'Invalid UUID provided for transaction entry id');
+        }
+      }
+    }
     const dto: CreateDTO = {
       ...req.body,
+      id: req.body.id || undefined,
+      entryId: req.body.entryId || undefined,
       description: TextUtils.sanitize(req.body.description),
       userId: id,
     }

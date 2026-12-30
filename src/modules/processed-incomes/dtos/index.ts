@@ -12,6 +12,7 @@ export interface ProcessedIncomesDTO {
   isReprocessed: boolean;
   isSplitted: boolean;
   isPendingAllocation?: boolean;
+  version?: number;
 }
 
 
@@ -24,6 +25,7 @@ export interface ProcessedIncomeIdDTO extends Omit<
 > { }
 
 export interface CreateDTO extends Omit<ProcessedIncomesDTO, 'id' | 'processedAt' | 'isReprocessed'> {
+  id?: string;
 }
 
 export interface DeleteDTO extends ProcessedIncomeIdDTO { }

@@ -19,6 +19,7 @@ export class CreditCardMap implements Mapper<CreditCard> {
       color: CreditCard.color,
       active: CreditCard.active,
       userId: CreditCard.userId.value,
+      version: CreditCard.version,
     };
   }
 
@@ -49,7 +50,9 @@ export class CreditCardMap implements Mapper<CreditCard> {
     if (CreditCardOrError.isFailure) {
       throw new Error('Failed to create CreditCard');
     }
-    return CreditCardOrError.getValue();
+    const card = CreditCardOrError.getValue();
+    if (raw.version != null) card.setVersion(Number(raw.version));
+    return card;
   }
 
   public static async toPersistence(CreditCard: CreditCard): Promise<any> {

@@ -62,6 +62,11 @@ CreditCards.init({
     onDelete: 'cascade',
     onUpdate: 'cascade'
   },
+  version: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 1,
+  },
 }, {
   sequelize,
   modelName: 'CreditCards',

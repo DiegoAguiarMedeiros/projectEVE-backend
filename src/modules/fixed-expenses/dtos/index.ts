@@ -9,6 +9,7 @@ export interface FixedExpenseDTO {
   paymentMethod?: PaymentMethod;
   creditCardId?: string;
   creditCardName?: string;
+  version?: number;
 }
 
 export interface FixedExpenseUpdateFiledDTO extends Omit<
@@ -20,6 +21,7 @@ export interface FixedExpenseIdDTO {
 }
 
 export interface CreateDTO extends Omit<FixedExpenseDTO, 'id' | 'creditCardName'> {
+  id?: string;
   userId: string;
 }
 

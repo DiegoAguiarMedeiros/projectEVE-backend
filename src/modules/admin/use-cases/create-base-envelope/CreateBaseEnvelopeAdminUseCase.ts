@@ -8,6 +8,7 @@ import { Name } from '../../../../shared/domain/Name';
 import { Color } from '../../../../shared/domain/Color';
 import { Balance } from '../../../../shared/domain/Balance';
 import { Percentage } from '../../../../shared/domain/Percentage';
+import { UniqueEntityID } from '../../../../shared/domain/UniqueEntityID';
 import { CreateBaseEnvelopeDTO } from '../../dtos';
 
 type Response = Either<AppError.UnexpectedError, Result<void>>;
@@ -47,7 +48,7 @@ export class CreateBaseEnvelopeAdminUseCase implements UseCase<CreateBaseEnvelop
         color: colorOrError.getValue(),
         order: orderOrError.getValue(),
         percentage: percentageOrError.getValue(),
-      });
+      }, request.id ? new UniqueEntityID(request.id) : undefined);
 
       if (baseEnvelopeOrError.isFailure) {
         return left(new AppError.UnexpectedError(baseEnvelopeOrError.getErrorValue()));

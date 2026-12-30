@@ -4,6 +4,7 @@ export interface IncomesDTO {
     description: string;
     amount: number;
     paymentDay: number;
+    version?: number;
 }
 
 
@@ -15,7 +16,9 @@ export interface IncomeIdDTO extends Omit<
   IncomesDTO, 'description' | 'amount' | 'paymentDay'
 > { }
 
-export interface CreateDTO extends Omit<IncomesDTO, 'id'> { }
+export interface CreateDTO extends Omit<IncomesDTO, 'id'> {
+  id?: string;
+}
 
 export interface DeleteDTO extends IncomeIdDTO { }
 

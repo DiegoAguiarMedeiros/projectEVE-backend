@@ -3,6 +3,7 @@ import { TransferEnvelopeBalanceUseCase } from "./TransferEnvelopeBalanceUseCase
 import { DecodedExpressRequest } from "../../../../shared/infrastructure/http/models/DecodedExpressRequest";
 import { BaseController } from "../../../../shared/infrastructure/http/models/BaseController";
 import { TextUtils } from "../../../../shared/utils/TextUtils";
+import { isValidUuid } from "../../../../shared/utils/UuidUtils";
 
 import { TransferEnvelopeBalanceErrors } from "./TransferEnvelopeBalanceErrors";
 
@@ -12,11 +13,24 @@ export class TransferEnvelopeBalanceController extends BaseController {
     }
 
     async executeImpl(req: DecodedExpressRequest, res: Response): Promise<void | any> {
-        const { fromEnvelopeId, toEnvelopeId, amount, year, month } = req.body;
+        const { id: transferId, debitTransactionId, creditTransactionId, fromEnvelopeId, toEnvelopeId, amount, year, month } = req.body;
         const { id: userId } = req.decoded;
+
+        if (transferId !== undefined && transferId !== null && !isValidUuid(transferId)) {
+            return this.clientError(res, "Invalid UUID provided for transfer id");
+        }
+        if (debitTransactionId !== undefined && debitTransactionId !== null && !isValidUuid(debitTransactionId)) {
+            return this.clientError(res, "Invalid UUID provided for debitTransactionId");
+        }
+        if (creditTransactionId !== undefined && creditTransactionId !== null && !isValidUuid(creditTransactionId)) {
+            return this.clientError(res, "Invalid UUID provided for creditTransactionId");
+        }
 
         try {
             const result = await this.useCase.execute({
+                id: transferId || undefined,
+                debitTransactionId: debitTransactionId || undefined,
+                creditTransactionId: creditTransactionId || undefined,
                 userId,
                 fromEnvelopeId: TextUtils.sanitize(fromEnvelopeId),
                 toEnvelopeId: TextUtils.sanitize(toEnvelopeId),

@@ -39,12 +39,19 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
 
   
     try {
+      if (request.id && typeof this.repo.getById === 'function') {
+        const existing = await this.repo.getById(request.id, request.userId);
+        if (existing) {
+          return right(Result.ok<void>());
+        }
+      }
+
       const incomeOrError: Result<Incomes> = Incomes.create({
         userId,
         description,
         amount,
         paymentDay,
-      });
+      }, request.id ? new UniqueEntityID(request.id) : undefined);
 
       if (incomeOrError.isFailure) {
         return left(

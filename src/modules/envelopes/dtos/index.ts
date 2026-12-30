@@ -10,6 +10,7 @@ export interface EnvelopesDTO {
   minAmount?: number;
   used?: number;
   userId: string;
+  version?: number;
 }
 
 export interface BaseEnvelopesDTO {
@@ -31,7 +32,9 @@ export interface EnvelopesIdDTO extends Omit<
   EnvelopesDTO, 'name' | 'color' | 'percentage' | 'order' | 'amount'
 > { }
 
-export interface CreateDTO extends EnvelopesWithoutIdDTO { }
+export interface CreateDTO extends EnvelopesWithoutIdDTO {
+  id?: string;
+}
 
 export interface DeleteDTO extends EnvelopesIdDTO { }
 

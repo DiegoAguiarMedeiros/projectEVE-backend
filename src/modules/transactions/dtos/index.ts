@@ -60,6 +60,7 @@ export interface TransactionsDTO {
   isTranslatable?: boolean;
   entries?: TransactionEntryDTO[];
   splitInfo?: TransactionSplitInfoDTO;
+  version?: number;
 }
 
 
@@ -78,6 +79,8 @@ export interface TransactionsIdDTO extends Omit<
 > { }
 
 export interface CreateDTO extends Omit<TransactionsDTO, 'id'> {
+  id?: string;
+  entryId?: string;
   userId: string;
   splits?: TransactionSplitInputDTO[];
 }

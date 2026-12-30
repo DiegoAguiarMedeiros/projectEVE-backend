@@ -72,6 +72,11 @@ TransactionEntries.init({
         allowNull: false,
         defaultValue: 'transaction.status.pending',
     },
+    version: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 1,
+    },
 }, {
     sequelize,
     modelName: 'TransactionEntries',

@@ -7,6 +7,7 @@ export interface GoalsDTO {
   percentage: number;
   deadline: number;
   monthYear: boolean;
+  version?: number;
 }
 
 export interface GoalsUpdateFiledDTO extends Omit<
@@ -18,6 +19,7 @@ export interface GoalsIdDTO extends Omit<
 > { }
 
 export interface CreateDTO extends Omit<GoalsDTO, 'id'| 'envelopeId'> {
+  id?: string;
   userId: string;
 }
 

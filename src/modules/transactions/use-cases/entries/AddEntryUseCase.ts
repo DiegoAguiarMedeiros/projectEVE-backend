@@ -8,6 +8,7 @@ import { Interface as ITransactionsRepo } from "../../repos/Interface";
 import { EntriesErrors } from "./EntriesErrors";
 
 export interface AddEntryDTO {
+  id?: string;
   transactionId: string;
   userId: string;
   amount: number;
@@ -50,6 +51,13 @@ export class AddEntryUseCase implements UseCase<AddEntryDTO, Promise<AddEntryRes
       const transaction = await this.repo.getById(request.transactionId, request.userId);
       if (!transaction) {
         return left(new EntriesErrors.TransactionNotFound(request.transactionId));
+      }
+
+      if (request.id && typeof this.repo.getEntryById === 'function') {
+        const existingEntry = await this.repo.getEntryById(request.id);
+        if (existingEntry && existingEntry.transactionId === request.transactionId) {
+          return right(Result.ok<TransactionEntryProps>(existingEntry));
+        }
       }
 
       const envelope =
@@ -98,13 +106,14 @@ export class AddEntryUseCase implements UseCase<AddEntryDTO, Promise<AddEntryRes
         : undefined;
 
       const created = await this.repo.createEntry!(transaction.id.toString(), {
+        ...(request.id ? { id: request.id } : {}),
         amount,
         date: entryDate,
         note: request.note?.trim() || undefined,
         status: entryStatus,
         paymentMethod: entryPaymentMethod,
         creditCardId: entryCreditCardId,
-      });
+      } as any);
 
       const allEntries = await this.repo.getEntriesByTransactionId!(transaction.id.toString());
       const agg = aggregateEntries(allEntries);

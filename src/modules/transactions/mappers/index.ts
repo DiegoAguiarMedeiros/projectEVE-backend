@@ -143,6 +143,7 @@ export class TransactionsMap implements Mapper<Transactions> {
       paymentMethod: transactions.paymentMethod,
       isTranslatable: transactions.isTranslatable,
       entries: mappedEntries,
+      version: transactions.version,
     };
   }
 
@@ -204,7 +205,9 @@ export class TransactionsMap implements Mapper<Transactions> {
 
     debtOrError.isFailure ? console.error(debtOrError.getErrorValue()) : '';
 
-    return debtOrError.getValue();
+    const tx = debtOrError.getValue();
+    if (raw.version != null) tx.setVersion(Number(raw.version));
+    return tx;
   }
 
   public static async toPersistence(transactions: Transactions): Promise<any> {

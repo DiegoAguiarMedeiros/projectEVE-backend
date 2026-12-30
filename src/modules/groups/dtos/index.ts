@@ -84,6 +84,7 @@ export interface GroupTransferDTO {
 }
 
 export interface CreateGroupDTO {
+  id?: string;
   userId: string;
   name: string;
   description?: string | null;
@@ -109,6 +110,7 @@ export interface RespondInvitationDTO {
 }
 
 export interface TransferGroupFundsDTO {
+  id?: string;
   groupId: string;
   fromUserId: string;
   toUserId: string;

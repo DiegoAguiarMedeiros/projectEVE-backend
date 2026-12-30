@@ -24,6 +24,7 @@ export class FixedExpenseMap implements Mapper<FixedExpense> {
       paymentMethod: fixedExpense.paymentMethod,
       creditCardId: fixedExpense.creditCardId?.value,
       creditCardName: fixedExpense.creditCardName,
+      version: fixedExpense.version,
     };
   }
 
@@ -56,7 +57,9 @@ export class FixedExpenseMap implements Mapper<FixedExpense> {
 
     fixedExpenseOrError.isFailure ? console.error(fixedExpenseOrError.getErrorValue()) : '';
 
-    return fixedExpenseOrError.getValue();
+    const fe = fixedExpenseOrError.getValue();
+    if (raw.version != null) fe.setVersion(Number(raw.version));
+    return fe;
   }
 
   public static async toPersistence(fixedExpense: FixedExpense): Promise<any> {

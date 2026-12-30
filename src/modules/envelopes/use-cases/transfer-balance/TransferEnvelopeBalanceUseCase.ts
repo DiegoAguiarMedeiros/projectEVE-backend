@@ -3,9 +3,13 @@ import { Either, left, right } from "../../../../shared/core/Result";
 import { Money } from "../../../../shared/domain/Money";
 import { Interface as IEnvelopesRepository } from "../../repos/Interface";
 import { CreateUseCase } from "../../../transactions/use-cases/create/CreateUseCase";
+import { deriveDeterministicUuid } from "../../../../shared/utils/UuidUtils";
 import { TransferEnvelopeBalanceErrors } from "./TransferEnvelopeBalanceErrors";
 
 interface Request {
+    id?: string;
+    debitTransactionId?: string;
+    creditTransactionId?: string;
     userId: string;
     fromEnvelopeId: string;
     toEnvelopeId: string;
@@ -29,6 +33,9 @@ export class TransferEnvelopeBalanceUseCase {
     ) { }
 
     async execute({
+        id,
+        debitTransactionId,
+        creditTransactionId,
         userId,
         fromEnvelopeId,
         toEnvelopeId,
@@ -68,8 +75,12 @@ export class TransferEnvelopeBalanceUseCase {
         const transferDate = new Date(year, month - 1, Math.min(new Date().getDate(), maxDay));
 
         try {
+            const resolvedDebitId = debitTransactionId || (id ? deriveDeterministicUuid(`${id}:debit`) : undefined);
+            const resolvedCreditId = creditTransactionId || (id ? deriveDeterministicUuid(`${id}:credit`) : undefined);
+
             // Create debit transaction for source envelope
             const debitResult = await this.createTransactionUseCase.execute({
+                id: resolvedDebitId,
                 userId: userId,
                 envelopeId: fromEnvelopeId,
                 description: `transfer.sent_to|${toEnvelope.name.value}`,
@@ -91,6 +102,7 @@ export class TransferEnvelopeBalanceUseCase {
 
             // Create credit transaction for destination envelope
             const creditResult = await this.createTransactionUseCase.execute({
+                id: resolvedCreditId,
                 userId: userId,
                 envelopeId: toEnvelopeId,
                 description: `transfer.received_from|${fromEnvelope.name.value}`,

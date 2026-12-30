@@ -13,6 +13,7 @@ import { graphRouter } from '../../../../modules/graph/infra/http/routes';
 import { adminRouter } from '../../../../modules/admin/infra/http/routes/adminRouter';
 import { notificationsRouter } from '../../../../modules/notifications/infra/http/routes';
 import { groupsRouter } from '../../../../modules/groups/infra/http/routes';
+import { syncRouter } from '../../../../modules/sync/infra/http/routes';
 
 const Router = express.Router();
 
@@ -30,5 +31,6 @@ Router.use('/graph', graphRouter);
 Router.use('/admin', adminRouter);
 Router.use('/notifications', notificationsRouter);
 Router.use('/groups', groupsRouter);
+Router.use('/sync', syncRouter);
 
 export { Router }

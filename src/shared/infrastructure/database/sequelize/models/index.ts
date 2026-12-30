@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import sequelize from '../config/config';
 import * as Sequelize from 'sequelize';
+import { registerSyncHooks } from '../hooks/syncHooks';
 
 const models: { [key: string]: any } = {};
 
@@ -28,5 +29,7 @@ Object.values(models).forEach((model) => {
 
 models.sequelize = sequelize;
 models.Sequelize = Sequelize;
+
+registerSyncHooks(models);
 
 export default models;

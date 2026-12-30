@@ -55,6 +55,13 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
 
     try {
 
+      if (request.id && typeof this.creditCardRepo.getById === 'function') {
+        const existing = await this.creditCardRepo.getById(request.id, request.userId.toString());
+        if (existing) {
+          return right(Result.ok<void>());
+        }
+      }
+
       const checkname = await this.creditCardRepo.checkName(request.name, request.userId.toString());
       if (checkname) {
         return left(
@@ -71,7 +78,7 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
         dueDay,
         color: request.color ?? null,
         active: request.active,
-      }, new UniqueEntityID());
+      }, request.id ? new UniqueEntityID(request.id) : new UniqueEntityID());
 
       if (creditCardOrError.isFailure) {
         return left(

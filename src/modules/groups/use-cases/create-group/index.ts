@@ -4,6 +4,7 @@ import { Either, Result, left, right } from '../../../../shared/core/Result';
 import { UseCase } from '../../../../shared/core/UseCase';
 import { Id } from '../../../../shared/domain/Id';
 import { UniqueEntityID } from '../../../../shared/domain/UniqueEntityID';
+import { isValidUuid } from '../../../../shared/utils/UuidUtils';
 import { BaseController } from '../../../../shared/infrastructure/http/models/BaseController';
 import { DecodedExpressRequest } from '../../../../shared/infrastructure/http/models/DecodedExpressRequest';
 import { Group } from '../../domain';
@@ -32,7 +33,7 @@ export class CreateGroupUseCase implements UseCase<CreateGroupDTO, Promise<Creat
         name: request.name ?? '',
         description: request.description ?? null,
         ownerId: ownerIdOrError.getValue(),
-      });
+      }, request.id ? new UniqueEntityID(request.id) : undefined);
 
       if (groupOrError.isFailure) {
         return left(new GroupErrors.ValidationError('errors.groups.name_required'));
@@ -56,7 +57,11 @@ export class CreateGroupController extends BaseController {
 
   protected async executeImpl(req: DecodedExpressRequest, res: Response): Promise<any> {
     const { id: userId } = req.decoded;
+    if (req.body.id !== undefined && req.body.id !== null && !isValidUuid(req.body.id)) {
+      return this.clientError(res, 'Invalid UUID provided for group id');
+    }
     const result = await this.useCase.execute({
+      id: req.body.id || undefined,
       userId,
       name: req.body.name,
       description: req.body.description,

@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { UniqueEntityID } from "../../../../shared/domain/UniqueEntityID";
 import { TextUtils } from "../../../../shared/utils/TextUtils";
+import { isValidUuid } from "../../../../shared/utils/UuidUtils";
 import { BaseController } from "../../../../shared/infrastructure/http/models/BaseController";
 import { DecodedExpressRequest } from "../../../../shared/infrastructure/http/models/DecodedExpressRequest";
 import { CreateDTO } from "../../dtos";
@@ -19,7 +20,11 @@ export class CreateController extends BaseController {
 
   async executeImpl(req: DecodedExpressRequest, res: Response): Promise<void | any> {
     const { id } = req.decoded;
+    if (req.body.id !== undefined && req.body.id !== null && !isValidUuid(req.body.id)) {
+      return this.clientError(res, 'Invalid UUID provided for envelope id');
+    }
     const dto: CreateDTO = {
+      id: req.body.id || undefined,
       name: TextUtils.sanitize(req.body.name),
       userId: id,
       color: req.body.color || "#1877F2",

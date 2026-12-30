@@ -51,6 +51,13 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
 
     try {
 
+      if (request.id && typeof this.repo.getById === 'function') {
+        const existing = await this.repo.getById(request.id, request.userId);
+        if (existing) {
+          return right(Result.ok<void>());
+        }
+      }
+
       let envelopeId: Id | undefined;
 
       if (!request.isSplitted) {
@@ -81,7 +88,7 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
         isReprocessed: false,
         isSplitted: request.isSplitted,
         shouldAddFixedExpenses: !alreadyHasFixedExpenses,
-      });
+      }, request.id ? new UniqueEntityID(request.id) : undefined);
 
       if (processedIncomeOrError.isFailure) {
         return left(

@@ -13,6 +13,7 @@ import { Transactions, PaymentMethod, TransactionsStatus, TransactionEntryProps,
 import { TransactionsType } from "../../domain/TransactionsType";
 import { UniqueEntityID } from "../../../../shared/domain/UniqueEntityID";
 import { Id } from "../../../../shared/domain/Id";
+import { deriveDeterministicUuid } from "../../../../shared/utils/UuidUtils";
 import { CreateErrors } from "./CreateErrors";
 
 export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>> {
@@ -24,6 +25,16 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
   }
 
   async execute(request: CreateDTO): Promise<CreateResponse> {
+
+    // Idempotency check for client-generated UUIDs (safe retry after offline drop)
+    if (request.id && typeof this.repo.getById === 'function') {
+      const existing = request.userId
+        ? await this.repo.getById(request.id, request.userId)
+        : null;
+      if (existing) {
+        return right(Result.ok<Transactions>(existing));
+      }
+    }
 
     const hasCustomEntries = Array.isArray(request.entries) && request.entries.length > 0;
     const defaultStatus: TransactionsStatus = request.status ?? 'transaction.status.pending';
@@ -37,12 +48,13 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
     let resolvedCreditCardId: string | undefined = request.creditCardId;
 
     if (hasCustomEntries) {
-      normalizedEntries = request.entries!.map((entry) => {
+      normalizedEntries = request.entries!.map((entry, idx) => {
         const entryPaymentMethod = entry.paymentMethod ?? request.paymentMethod;
         const entryCreditCardId = isCardPaymentMethod(entryPaymentMethod)
           ? (entry.creditCardId ?? (entry.paymentMethod ? undefined : request.creditCardId))
           : undefined;
         return {
+          id: entry.id || (request.id ? deriveDeterministicUuid(`${request.id}:entry:${idx}`) : undefined),
           amount: Number(entry.amount),
           date: parseDateOnly(entry.date),
           note: entry.note,
@@ -69,6 +81,7 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
       resolvedCreditCardId = singleCreditCardId;
       normalizedEntries = [
         {
+          id: request.entryId || (request.id ? deriveDeterministicUuid(`${request.id}:entry:0`) : undefined),
           amount: resolvedAmount,
           date: resolvedDate,
           status: resolvedStatus,
@@ -162,7 +175,7 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
         paymentMethod: finalPaymentMethod,
         isTranslatable: request.isTranslatable ?? false,
         entries: finalEntries,
-      });
+      }, request.id ? new UniqueEntityID(request.id) : undefined);
 
       if (transactionOrError.isFailure) {
         return left(

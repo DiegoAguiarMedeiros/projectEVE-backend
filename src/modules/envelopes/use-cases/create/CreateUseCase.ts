@@ -59,6 +59,13 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
 
     try {
 
+      if (request.id && typeof this.repo.getById === 'function') {
+        const existing = await this.repo.getById(request.id, request.userId.toString());
+        if (existing) {
+          return right(Result.ok<void>());
+        }
+      }
+
       const checkname = await this.repo.checkName(request.name, request.userId.toString());
       if (checkname) {
         return left(
@@ -84,7 +91,7 @@ export class CreateUseCase implements UseCase<CreateDTO, Promise<CreateResponse>
         allocationType,
         fixedAmount,
         order
-      });
+      }, request.id ? new UniqueEntityID(request.id) : undefined);
 
       if (EnvelopesOrError.isFailure) {
         return left(

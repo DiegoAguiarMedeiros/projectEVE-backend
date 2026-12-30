@@ -1,5 +1,6 @@
 import {  Response } from "express";
 import { TextUtils } from "../../../../shared/utils/TextUtils";
+import { isValidUuid } from "../../../../shared/utils/UuidUtils";
 import { BaseController } from "../../../../shared/infrastructure/http/models/BaseController";
 import { DecodedExpressRequest } from "../../../../shared/infrastructure/http/models/DecodedExpressRequest";
 import { CreateDTO} from "../../dtos";
@@ -18,8 +19,12 @@ export class CreateController extends BaseController {
 
   async executeImpl(req: DecodedExpressRequest, res: Response): Promise<void | any> {
     let dto = req.body as CreateDTO;
+    if (dto.id !== undefined && dto.id !== null && !isValidUuid(dto.id)) {
+      return this.clientError(res, 'Invalid UUID provided for credit card id');
+    }
     const { id } = req.decoded;
     dto = {
+      id: dto.id || undefined,
       name: TextUtils.sanitize(dto.name),
       userId: id,
       active: true,

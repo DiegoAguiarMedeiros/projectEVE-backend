@@ -37,6 +37,11 @@ Incomes.init({
             max: 31,
         }
     },
+    version: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 1,
+    },
 }, {
     sequelize,
     modelName: 'Incomes',

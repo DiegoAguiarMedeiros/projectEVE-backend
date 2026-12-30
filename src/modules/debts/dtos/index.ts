@@ -14,6 +14,7 @@ export interface DebtDTO {
     debtType?: DebtType;
     creditCardId?: string | null;
     startDate?: Date | string | null;
+    version?: number;
 }
 
 export interface DebtWithoutIdAndEnvelopeIdDTO extends Omit<
@@ -25,6 +26,7 @@ export interface DebtUpdateFieldsDTO extends Omit<
 > { }
 
 export interface CreateDTO extends Omit<DebtWithoutIdAndEnvelopeIdDTO, 'paymentDay'> {
+    id?: string;
     userId: string;
     paymentDay?: number;
 }

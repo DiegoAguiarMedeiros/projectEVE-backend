@@ -67,6 +67,11 @@ Envelopes.init({
       min: 0
     }
   },
+  version: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 1,
+  },
 }, {
   sequelize,
   modelName: 'Envelopes',

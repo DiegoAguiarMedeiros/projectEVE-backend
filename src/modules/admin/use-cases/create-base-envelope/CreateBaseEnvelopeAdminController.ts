@@ -1,5 +1,6 @@
 import * as express from 'express';
 import { BaseController } from '../../../../shared/infrastructure/http/models/BaseController';
+import { isValidUuid } from '../../../../shared/utils/UuidUtils';
 import { CreateBaseEnvelopeAdminUseCase } from './CreateBaseEnvelopeAdminUseCase';
 
 export class CreateBaseEnvelopeAdminController extends BaseController {
@@ -12,8 +13,11 @@ export class CreateBaseEnvelopeAdminController extends BaseController {
 
   async executeImpl(req: express.Request, res: express.Response): Promise<any> {
     try {
-      const { name, color, order, percentage } = req.body;
-      const result = await this.useCase.execute({ name, color, order, percentage });
+      const { id, name, color, order, percentage } = req.body;
+      if (id !== undefined && id !== null && !isValidUuid(id)) {
+        return this.clientError(res, 'Invalid UUID provided for base envelope id');
+      }
+      const result = await this.useCase.execute({ id: id || undefined, name, color, order, percentage });
 
       if (result.isLeft()) {
         return this.fail(res, result.value.getErrorValue().message);

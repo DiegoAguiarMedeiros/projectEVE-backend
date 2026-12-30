@@ -99,6 +99,11 @@ Transactions.init({
         type: DataTypes.BOOLEAN,
         allowNull: true,
         defaultValue: false
+    },
+    version: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 1
     }
 }, {
     sequelize,
