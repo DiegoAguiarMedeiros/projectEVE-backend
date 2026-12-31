@@ -44,14 +44,24 @@ export class ResolveConflictService {
 
     if (resolution !== 'KEEP_REMOTE') {
       const currentRemote = await loadRemoteSnapshot(models, userId, entityType, entityId);
-      const chosenPayload =
+      const chosenPayload: Record<string, any> =
         resolution === 'CUSTOM_MERGE'
           ? {
               ...(plain.remote_snapshot || {}),
-              ...(plain.local_snapshot || {}),
+              ...(plain.auto_merged_snapshot || {}),
               ...(body.customPayload || {}),
             }
-          : plain.local_snapshot || {};
+          : { ...(plain.local_snapshot || {}) };
+
+      if (entityType === 'transactions') {
+        const hasExplicitCustomEntries =
+          resolution === 'CUSTOM_MERGE' &&
+          Array.isArray(body.customPayload?.entries) &&
+          body.customPayload.entries.length > 0;
+        if (!hasExplicitCustomEntries) {
+          delete chosenPayload.entries;
+        }
+      }
 
       let execAction: SyncAction;
       if (resolution === 'KEEP_LOCAL' && originalAction === 'DELETE') {
